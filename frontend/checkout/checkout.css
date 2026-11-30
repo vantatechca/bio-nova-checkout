@@ -245,6 +245,9 @@ input:focus, select:focus, textarea:focus { border-color: var(--brand); box-shad
 @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes draw { to { stroke-dashoffset: 0; } }
 
+[data-ryi3l]:empty{display:none}
+@media (max-width:920px){.summary-col>[data-ryi3l="checkout-summary"]{display:none}}@media (min-width:921px){.flow [data-ryi3l="checkout-summary"]{display:none}}
+
 /* ---------- Responsive ---------- */
 @media (max-width: 1100px) { .main-nav { gap: 30px; } .main-nav a { font-size: 14px; } }
 @media (max-width: 920px) {

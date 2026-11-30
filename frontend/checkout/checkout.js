@@ -348,6 +348,7 @@ function renderForm() {
     ${promoTopHtml()}
     <form class="flow" id="checkout-form" novalidate>
       ${noticeHtml()}
+      <div data-ryi3l="checkout-top"></div>
       <section class="panel">
         <div class="panel-head"><h2><span class="num-badge">1</span>Contact</h2><p>We'll send your receipt and updates here.</p></div>
         <fieldset>
@@ -387,9 +388,9 @@ function renderForm() {
           ${cancelUrl ? `<a class="back" href="${esc(cancelUrl)}">← Return to store</a>` : ''}
         </div>
       </section>
-      ${trustHtml('trust-below')}
+      <div data-ryi3l="checkout-summary"></div>${trustHtml('trust-below')}
     </form>
-    <div class="summary-col">${summaryHtml()}${promoCardHtml()}${trustHtml()}</div>`;
+    <div class="summary-col">${summaryHtml()}${promoCardHtml()}<div data-ryi3l="checkout-summary"></div>${trustHtml()}</div>`;
   const form = document.querySelector('#checkout-form');
   const ADDRESS_FIELDS = ['line1', 'city', 'postal_code', 'country', 'state'];
   form.addEventListener('submit', submitOrder);
