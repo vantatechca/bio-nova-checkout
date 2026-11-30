@@ -6,7 +6,7 @@ from typing import TypeVar
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
-from app.models import DeliveryState, EmailLog, EmailStatus, Order, WebhookDelivery
+from app.models import Deep2kEvent, DeliveryState, EmailLog, EmailStatus, Order, WebhookDelivery
 
 Row = TypeVar("Row", EmailLog, WebhookDelivery)
 
@@ -72,7 +72,36 @@ class OutboxRepository:
             row.next_attempt_at = now + lease
         return rows
 
+    # ---- deep2k checkout-progress events
+    def add_deep2k_event(self, event: Deep2kEvent) -> None:
+        self.db.add(event)
+        self.db.flush()
+
+    def has_deep2k_event(self, session_id: str, event_type: str) -> bool:
+        return (
+            self.db.scalar(
+                select(func.count())
+                .select_from(Deep2kEvent)
+                .where(Deep2kEvent.session_id == session_id, Deep2kEvent.event_type == event_type)
+            )
+            > 0
+        )
+
+    def claim_due_deep2k_events(self, now: datetime, lease: timedelta, limit: int = 10) -> list[Deep2kEvent]:
+        stmt = (
+            select(Deep2kEvent)
+            .where(Deep2kEvent.state == DeliveryState.PENDING, Deep2kEvent.next_attempt_at <= now)
+            .order_by(Deep2kEvent.next_attempt_at)
+            .limit(limit)
+            .with_for_update(skip_locked=True)
+        )
+        rows = list(self.db.scalars(stmt))
+        for row in rows:
+            row.next_attempt_at = now + lease
+        return rows
+
     # ---- retention
     def purge(self, emails_before: datetime, webhooks_before: datetime) -> None:
         self.db.execute(delete(EmailLog).where(EmailLog.created_at < emails_before))
         self.db.execute(delete(WebhookDelivery).where(WebhookDelivery.created_at < webhooks_before))
+        self.db.execute(delete(Deep2kEvent).where(Deep2kEvent.created_at < webhooks_before))

@@ -72,3 +72,22 @@ class WebhookDelivery(Base):
     error: Mapped[str | None] = mapped_column(String(500), nullable=True)
     attempts: Mapped[int] = mapped_column(Integer, default=0)
     next_attempt_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+
+
+class Deep2kEvent(Base):
+    """A checkout-progress event queued for delivery to Deep2K (see app.services.deep2k). ``id`` doubles as the
+    ``event_id`` Deep2K dedupes retries on, so a retry always resends the exact same row, never a new one."""
+
+    __tablename__ = "deep2k_events"
+    __table_args__ = (Index("ix_deep2k_events_state_next_attempt_at", "state", "next_attempt_at"),)
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    session_id: Mapped[str] = mapped_column(String(64), index=True)
+    event_type: Mapped[str] = mapped_column(String(40))
+    payload: Mapped[str] = mapped_column(MediumText)  # frozen at enqueue time so a retry is byte-identical
+    state: Mapped[str] = mapped_column(String(10), default=DeliveryState.PENDING)
+    http_status: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    error: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    next_attempt_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)

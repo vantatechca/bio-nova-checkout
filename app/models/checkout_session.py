@@ -57,6 +57,9 @@ class CheckoutSession(Base):
     # risking two distinct ids colliding into the same stored (and reported) value.
     deep2k_anonymous_id: Mapped[str] = mapped_column(String(200), default="")
     deep2k_session_id: Mapped[str] = mapped_column(String(200), default="")
+    # Deep2K's own id for this checkout, learned from its response to the first event we report (see
+    # app.services.deep2k) -- later events send this instead of the one-time handoff token, per its contract.
+    deep2k_checkout_id: Mapped[str] = mapped_column(String(200), default="")
     landing_path: Mapped[str] = mapped_column(String(300), default="")
     meta: Mapped[dict] = mapped_column("metadata", JSON, default=dict)
     order_id: Mapped[str | None] = mapped_column(String(40), nullable=True)

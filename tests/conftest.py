@@ -39,6 +39,7 @@ TABLES_TO_CLEAR = (
     "payment_attempts",
     "email_log",
     "webhook_deliveries",
+    "deep2k_events",
     "panel_items",
     "panel_versions",
     "panel_log",
@@ -117,3 +118,17 @@ def client_api() -> Iterator[FakeClientPaymentApi]:
     fake = FakeClientPaymentApi()
     yield fake
     fake.close()
+
+
+@pytest.fixture
+def deep2k_receiver(monkeypatch) -> Iterator[WebhookReceiver]:
+    """A fake Deep2K checkout-events endpoint (see docs/deep2k.md); a generic POST recorder works just as well
+    for it as for our own outgoing webhooks."""
+    from app.config import get_settings
+
+    receiver = WebhookReceiver()
+    settings = get_settings()
+    monkeypatch.setattr(settings, "deep2k_checkout_url", receiver.url)
+    monkeypatch.setattr(settings, "deep2k_checkout_secret", "deep2k-test-secret-at-least-32-characters")
+    yield receiver
+    receiver.close()

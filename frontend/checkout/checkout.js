@@ -18,6 +18,42 @@ function fireStep(name) {
   else fetch(url, { method: 'POST', keepalive: true }).catch(() => {});
 }
 
+// ---------------------------------------------------------------- Deep2K checkout-progress reporting
+// The handoff token (if any) lives in the URL fragment Deep2K's beginCheckout() appended before redirecting
+// here -- a fragment never reaches a server on its own, so it's read here and handed to our own backend, which
+// does the actual (signed, server-to-server) call to Deep2K. Read once, then scrubbed from the visible URL.
+function readDeep2kHandoffToken() {
+  const hash = location.hash.startsWith('#') ? location.hash.slice(1) : location.hash;
+  const token = new URLSearchParams(hash).get('d2k_handoff') || '';
+  if (token) history.replaceState(null, '', location.pathname + location.search);
+  return token;
+}
+const deep2kHandoffToken = readDeep2kHandoffToken();
+
+function beacon(url) {
+  if (navigator.sendBeacon) navigator.sendBeacon(url);
+  else fetch(url, { method: 'POST', keepalive: true }).catch(() => {});
+}
+
+function reportDeep2kStarted() {
+  beacon(`/api/public/sessions/${encodeURIComponent(sessionId)}/deep2k-started?handoff_token=${encodeURIComponent(deep2kHandoffToken)}`);
+}
+
+const PROGRESS_FIELDS = ['name', 'email', 'phone', 'line1', 'city', 'postal_code'];
+function reportDeep2kProgress(form, field) {
+  const present = (name) => Boolean((form.elements[name]?.value || '').trim());
+  const params = new URLSearchParams({
+    field,
+    email_present: present('email'),
+    phone_present: present('phone'),
+    name_present: present('name'),
+    address_present: present('line1'),
+    city_present: present('city'),
+    postal_present: present('postal_code'),
+  });
+  beacon(`/api/public/sessions/${encodeURIComponent(sessionId)}/deep2k-progress?${params}`);
+}
+
 const ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ESCAPES[c]);
 
@@ -130,6 +166,7 @@ async function init() {
     if (session.payment_status === 'pending' && session.card?.provider === 'redirect') pollUntilPaid();
     return;
   }
+  reportDeep2kStarted();
   renderForm();
 }
 
@@ -367,6 +404,7 @@ function renderForm() {
       const required = form.elements.state.tagName === 'SELECT' ? ADDRESS_FIELDS : ADDRESS_FIELDS.filter((f) => f !== 'state');
       if (required.every((field) => form.elements[field].value.trim())) fireStep('address_done');
     }
+    if (PROGRESS_FIELDS.includes(name)) reportDeep2kProgress(form, name);
   });
   wirePaymentMethods();
   wireRegionPicker();

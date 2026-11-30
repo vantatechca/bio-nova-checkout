@@ -131,9 +131,11 @@ class ReceivedWebhook:
 
 @dataclass
 class WebhookReceiver:
-    """Records every POST; ``statuses`` is consumed one entry per request (default 200 afterwards)."""
+    """Records every POST; ``statuses`` is consumed one entry per request (default 200 afterwards), and
+    ``bodies`` likewise for the JSON response body to answer with (default none)."""
 
     statuses: list[int] = field(default_factory=list)
+    bodies: list[dict] = field(default_factory=list)
     received: list[ReceivedWebhook] = field(default_factory=list)
 
     def __post_init__(self) -> None:
@@ -144,7 +146,13 @@ class WebhookReceiver:
                 body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
                 outer.received.append(ReceivedWebhook({k.lower(): v for k, v in self.headers.items()}, body))
                 self.send_response(outer.statuses.pop(0) if outer.statuses else 200)
+                reply = json.dumps(outer.bodies.pop(0)).encode() if outer.bodies else b""
+                if reply:
+                    self.send_header("Content-Type", "application/json")
+                    self.send_header("Content-Length", str(len(reply)))
                 self.end_headers()
+                if reply:
+                    self.wfile.write(reply)
 
             def log_message(self, *args) -> None:
                 pass

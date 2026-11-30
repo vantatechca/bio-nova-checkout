@@ -75,6 +75,11 @@ class Settings(BaseSettings):
     risk_datacenter_asns: str = ""  # comma-separated ASN numbers (e.g. "AS14061,AS16509") flagged as datacenter/VPN
     checkout_rate_limit: int = 30  # order placements allowed per IP per minute
 
+    # --- Deep2K checkout-progress reporting (visitor-identity partner; see docs/deep2k.md). Blank secret
+    # disables the integration entirely -- it's a KPI feed for a third party, never load-bearing for checkout.
+    deep2k_checkout_secret: str = ""
+    deep2k_checkout_url: str = "https://new-deep2k.onrender.com/api/integrations/checkout/events"
+
     @property
     def panel_ip_allowlist(self) -> frozenset[str]:
         return frozenset(ip.strip() for ip in self.panel_allowed_ips.split(",") if ip.strip())

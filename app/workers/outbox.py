@@ -11,10 +11,10 @@ import threading
 from datetime import timedelta
 
 from app.database import session_scope
-from app.models import EmailStatus
+from app.models import Deep2kEvent, EmailStatus
 from app.models.types import utcnow
 from app.repositories import OutboxRepository
-from app.services import emails, webhooks
+from app.services import deep2k, emails, webhooks
 from app.services.config import config_service
 from app.services.maintenance import purge_old_data
 from app.services.orders import expire_stale_pending_payments
@@ -30,7 +30,7 @@ class OutboxProcessor:
     """One pass over everything that is due. Kept separate from the thread so it is easy to test."""
 
     def run_once(self) -> int:
-        return self._process_emails() + self._process_webhooks()
+        return self._process_emails() + self._process_webhooks() + self._process_deep2k_events()
 
     def _process_emails(self) -> int:
         with session_scope() as db:
@@ -53,6 +53,16 @@ class OutboxProcessor:
                 if delivery is not None:
                     webhooks.attempt_delivery(delivery)
         return len(delivery_ids)
+
+    def _process_deep2k_events(self) -> int:
+        with session_scope() as db:
+            event_ids = [e.id for e in OutboxRepository(db).claim_due_deep2k_events(utcnow(), LEASE, BATCH)]
+        for event_id in event_ids:
+            with session_scope() as db:
+                event = db.get(Deep2kEvent, event_id)
+                if event is not None:
+                    deep2k.attempt_delivery(event, db)
+        return len(event_ids)
 
 
 class OutboxWorker(threading.Thread):

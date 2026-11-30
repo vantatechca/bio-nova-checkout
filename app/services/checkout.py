@@ -25,7 +25,7 @@ from app.schemas.checkout import (
     SessionOut,
 )
 from app.schemas.settings import StoreSettings
-from app.services import attribution, geoip, notifications, risk
+from app.services import attribution, deep2k, geoip, notifications, risk
 from app.services.config import AppConfig, StoreRecord
 from app.services.money import format_money
 from app.services.payments import PaymentRequest, card_available, process_payment
@@ -344,4 +344,15 @@ def complete_session(
     )
     session.status, session.order_id = SessionStatus.COMPLETE, order.public_id
     notifications.order_created(db, config, order)
+    deep2k.enqueue_event(
+        db,
+        session,
+        "order_submitted",
+        external_order_id=f"checkout:{session.id}",
+        customer_email=order.customer_email,
+        customer_name=order.customer_name,
+        amount=order.total,
+        currency=order.currency,
+        payment_method=method.id,
+    )
     return session, order, payment.redirect_url, True

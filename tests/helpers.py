@@ -110,6 +110,9 @@ class Harness:
             conn.execute(
                 text("UPDATE webhook_deliveries SET next_attempt_at = :t WHERE state = 'pending'"), {"t": past}
             )
+            conn.execute(
+                text("UPDATE deep2k_events SET next_attempt_at = :t WHERE state = 'pending'"), {"t": past}
+            )
 
     @staticmethod
     def sql(statement: str, **params):
