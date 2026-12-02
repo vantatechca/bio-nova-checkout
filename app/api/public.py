@@ -137,7 +137,13 @@ def deep2k_started(session_id: str, request: Request, db: DbSession, handoff_tok
     checkout_limiter.hit(client_ip(request))
     session = checkout.get_session(db, session_id)
     if session.status == "open":
-        deep2k.enqueue_event(db, session, "checkout_started", handoff_token=handoff_token, once=True)
+        deep2k.enqueue_event(
+            db, session, "checkout_started",
+            handoff_token=handoff_token,
+            amount=session.total,
+            currency=session.currency,
+            once=True,
+        )
     return Response(status_code=204)
 
 
