@@ -78,11 +78,17 @@ class OutboxRepository:
         self.db.flush()
 
     def has_deep2k_event(self, session_id: str, event_type: str) -> bool:
+        # Exclude permanently-failed events so a corrected payload (e.g. after a bug fix) can be re-queued.
+        # PENDING or DELIVERED both mean "don't send again": PENDING is already in flight, DELIVERED already counted.
         return (
             self.db.scalar(
                 select(func.count())
                 .select_from(Deep2kEvent)
-                .where(Deep2kEvent.session_id == session_id, Deep2kEvent.event_type == event_type)
+                .where(
+                    Deep2kEvent.session_id == session_id,
+                    Deep2kEvent.event_type == event_type,
+                    Deep2kEvent.state != DeliveryState.FAILED,
+                )
             )
             > 0
         )
