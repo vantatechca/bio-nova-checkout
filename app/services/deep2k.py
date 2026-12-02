@@ -18,6 +18,7 @@ import json
 import logging
 import secrets
 import time
+import uuid
 from datetime import timedelta
 
 import httpx
@@ -66,7 +67,7 @@ def enqueue_event(
         return None
 
     body: dict[str, object] = {
-        "event_id": f"d2k_{secrets.token_hex(16)}",
+        "event_id": str(uuid.uuid4()),
         "event_type": event_type,
         "external_checkout_id": session.id,
         "occurred_at": utcnow().isoformat().replace("+00:00", "Z"),
