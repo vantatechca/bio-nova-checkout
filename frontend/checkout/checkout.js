@@ -261,6 +261,7 @@ function summaryHtml() {
 
 // ---------------------------------------------------------------- payment options
 const PAYMENT_ICONS = { bank: 'bank', test: 'flask', card: 'card' };
+const TYPE_ICONS = { card: 'card', zelle: 'bank', cashapp: 'phone', crypto: 'transfer' };
 function paymentMethodsHtml() {
   if (!session.paymentMethods.length) return '<p class="error">No payment methods are available right now.</p>';
   const [only] = session.paymentMethods;
@@ -275,7 +276,7 @@ function paymentMethodsHtml() {
   return `<div class="pay-list" role="radiogroup" aria-label="Payment method">${session.paymentMethods.map((method, i) => `
     <label class="pay-card">
       <input type="radio" name="payment" value="${esc(method.id)}" ${i === 0 ? 'checked' : ''}>
-      <span class="pay-icon">${icon(PAYMENT_ICONS[method.id] ?? (method.type === 'card' ? 'card' : 'transfer'))}</span>
+      <span class="pay-icon">${icon(PAYMENT_ICONS[method.id] ?? TYPE_ICONS[method.type] ?? 'transfer')}</span>
       <span class="pay-body"><span class="pay-title">${esc(method.label)}</span>${method.instructions ? `<span class="pay-sub"><small>${esc(method.instructions)}</small></span>` : ''}</span>
       <span class="pay-check">${icon('check')}</span>
     </label>${method.type === 'card' ? '<div class="card-fields" data-card-fields hidden></div>' : ''}`).join('')}</div>`;
