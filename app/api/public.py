@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import logging
 import secrets
+import time
 
-from fastapi import APIRouter, File, Form, Query, Request, Response, UploadFile
+from fastapi import APIRouter, BackgroundTasks, File, Form, Query, Request, Response, UploadFile
 
 from app.api.deps import Config, DbSession, base_url
 from app.errors import AppError, BadGateway, BadRequest, NotFound
@@ -18,6 +20,7 @@ from app.services import attribution, checkout, deep2k, payment_attempts
 from app.services.visits import VisitContext, record_visit
 
 router = APIRouter(prefix="/api/public", tags=["checkout page"])
+log = logging.getLogger(__name__)
 
 VISITOR_COOKIE = "bvid"
 VISITOR_COOKIE_MAX_AGE = 365 * 24 * 3600
@@ -64,7 +67,15 @@ def view_session(session_id: str, request: Request, response: Response, db: DbSe
 
 
 @router.post("/sessions/{session_id}/complete", response_model=CompleteSessionOut)
-def place_order(session_id: str, data: CompleteSessionIn, request: Request, db: DbSession, config: Config):
+def place_order(
+    session_id: str,
+    data: CompleteSessionIn,
+    request: Request,
+    background: BackgroundTasks,
+    db: DbSession,
+    config: Config,
+):
+    started = time.monotonic()
     complete_limiter.hit(client_ip(request))
     store_id = checkout.get_session(db, session_id).store_id
     try:
@@ -104,10 +115,16 @@ def place_order(session_id: str, data: CompleteSessionIn, request: Request, db: 
     store_settings = checkout.store_for(config, store_id).settings
     method = next((m for m in store_settings.payment_methods if m.id == order.payment_method_id), None)
     if created and method and method.type == "card":
-        # only card payments go through a real charge attempt that could have been declined or retried
-        payment_attempts.record_outcome(
-            store_id=store_id, session_id=session_id, outcome="succeeded", method_id=order.payment_method_id
+        # only card payments go through a real charge attempt that could have been declined or retried;
+        # recorded after the response is sent so the customer isn't kept waiting on an extra DB connection
+        background.add_task(
+            payment_attempts.record_outcome,
+            store_id=store_id, session_id=session_id, outcome="succeeded", method_id=order.payment_method_id,
         )
+    log.info(
+        "Order placed session=%s method=%s redirect=%s took %.0fms (before commit)",
+        session_id, order.payment_method_id, bool(redirect_url), (time.monotonic() - started) * 1000,
+    )
     return CompleteSessionOut(
         order_number=order.number,
         payment_status=order.payment_status,

@@ -69,11 +69,16 @@ def _post(store: StoreSettings, payload: dict, idempotency_key: str) -> httpx.Re
 
 def _exchange(store: StoreSettings, payload: dict, idempotency_key: str) -> dict:
     """Sends one signed request and returns the parsed JSON reply, or raises ``BadGateway`` with a customer-safe message."""
+    started = time.monotonic()
     try:
         response = _post(store, payload, idempotency_key)
     except _Unreachable as exc:
-        log.warning("Client payment API unreachable: %s", exc.detail)
+        log.warning("Client payment API unreachable after %.0fms: %s", (time.monotonic() - started) * 1000, exc.detail)
         raise BadGateway(UNREACHED if exc.certain_not_charged else UNCONFIRMED) from exc
+    log.info(
+        "Client payment API %s ref=%s took %.0fms (HTTP %s)",
+        payload.get("type"), idempotency_key, (time.monotonic() - started) * 1000, response.status_code,
+    )
 
     if response.status_code in (401, 403):
         log.error("Client payment API rejected our signature (HTTP %s): check the signing secret", response.status_code)
