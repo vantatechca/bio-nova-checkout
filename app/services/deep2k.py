@@ -26,6 +26,7 @@ from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.models import CheckoutSession, Deep2kEvent, DeliveryState
+from app.models.order import Order
 from app.models.types import utcnow
 from app.repositories import OutboxRepository
 from app.services.http import pooled_client
@@ -91,15 +92,50 @@ def enqueue_event(
     return event
 
 
+def enqueue_paid_postback(db: Session, order: Order, *, site_id: str = "") -> Deep2kEvent | None:
+    """Queues a paid order postback to Deep2K (Section 11.2).
+
+    Called when an order transitions to payment_status=paid. Skipped when the integration is disabled
+    (blank secret) or when no d2k_sid was captured for this order (Section 11.3 fallback applies instead).
+    Like all Deep2K calls: failures are swallowed and retried, never raised into a request handler.
+    """
+    settings = get_settings()
+    if not settings.deep2k_checkout_secret or not order.deep2k_sid:
+        return None
+    body: dict[str, object] = {
+        "event_id": str(uuid.uuid4()),
+        "event_type": "order_paid",
+        "d2k_sid": order.deep2k_sid,
+        "order_id": order.public_id,
+        "amount": order.total,
+        "currency": order.currency,
+        "paid_at": (order.paid_at or utcnow()).isoformat().replace("+00:00", "Z"),
+        "ip": order.order_ip,
+    }
+    if site_id:
+        body["d2k_site"] = site_id
+    payload = json.dumps(body, separators=(",", ":"))
+    event = Deep2kEvent(
+        id=body["event_id"],
+        session_id=order.session_id,
+        event_type="order_paid",
+        payload=payload,
+        next_attempt_at=utcnow(),
+    )
+    OutboxRepository(db).add_deep2k_event(event)
+    return event
+
+
 def attempt_delivery(event: Deep2kEvent, db: Session) -> None:
     """One HTTP attempt; records the outcome and schedules a retry on the row (the caller commits)."""
     settings = get_settings()
     event.attempts += 1
     timestamp = str(int(time.time()))
     signature = _sign(settings.deep2k_checkout_secret, timestamp, event.payload)
+    url = settings.deep2k_orders_url if event.event_type == "order_paid" else settings.deep2k_checkout_url
     try:
         response = _client.post(
-            settings.deep2k_checkout_url,
+            url,
             content=event.payload,
             headers={
                 "Content-Type": "application/json",

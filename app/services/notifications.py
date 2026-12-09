@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from sqlalchemy.orm import Session
 
 from app.models import Order, PaymentStatus
+from app.services import deep2k
 from app.services.config import AppConfig
 from app.services.emails import queue_email
 from app.services.webhooks import enqueue_webhook
@@ -23,10 +24,16 @@ class OrderChange:
     became_failed: bool = False
 
 
+def _store_site_id(config: AppConfig, store_id: int) -> str:
+    store = config.store_by_id(store_id)
+    return store.settings.deep2k_site_id if store else ""
+
+
 def order_created(db: Session, config: AppConfig, order: Order) -> None:
     enqueue_webhook(db, config, "order.created", order)
     if order.payment_status == PaymentStatus.PAID:
         enqueue_webhook(db, config, "order.paid", order)
+        deep2k.enqueue_paid_postback(db, order, site_id=_store_site_id(config, order.store_id))
     queue_email(db, config, "confirmation", order)
     queue_email(db, config, "admin", order)
 
@@ -37,6 +44,7 @@ def order_updated(db: Session, config: AppConfig, order: Order, change: OrderCha
     enqueue_webhook(db, config, "order.updated", order)
     if change.became_paid:
         enqueue_webhook(db, config, "order.paid", order)
+        deep2k.enqueue_paid_postback(db, order, site_id=_store_site_id(config, order.store_id))
     if not notify_customer:
         return
     if change.became_paid:

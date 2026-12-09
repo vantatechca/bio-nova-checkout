@@ -25,8 +25,13 @@ def new_secret(prefix: str, nbytes: int = 24) -> str:
 class PaymentMethod(CamelModel):
     id: str = ""
     label: Text80 = ""
-    type: Literal["offline", "test", "card"] = "offline"
+    type: Literal["offline", "test", "card", "zelle", "cashapp", "crypto"] = "offline"
     instructions: Text300 = ""
+    zelle_email: Text200 = ""  # the Zelle payment destination (Zelle type only)
+    cashapp_tag: Text200 = ""  # the Cash App $tag (Cash App type only)
+    crypto_symbol: Text40 = ""  # e.g. "USDT" (crypto type only)
+    crypto_network: Text100 = ""  # e.g. "TRON (TRC-20)" (crypto type only)
+    crypto_wallet: Text200 = ""  # receiving wallet address (crypto type only)
     enabled: bool = True
 
     @field_validator("id")
@@ -74,6 +79,25 @@ def _check_secure_url(v: str) -> str:
         raise ValueError("must be a full URL such as https://client.example/api/charge")
     if parts.scheme == "http" and parts.hostname not in _LOCAL_HOSTS:
         raise ValueError("must use https")
+    return v
+
+
+def _check_outbound_url(v: str) -> str:
+    """Outbound webhook destinations must use HTTPS.
+
+    Plain-HTTP webhooks let an admin point the delivery worker at any internal endpoint
+    (metadata services, the database port, localhost admin paths) and read the response
+    via error messages. HTTPS eliminates that class of SSRF because the target must hold
+    a valid TLS certificate, which internal-only hosts almost never do.
+    """
+    v = v.strip()
+    if not v:
+        return v
+    parts = urlparse(v)
+    if not parts.hostname or parts.scheme != "https":
+        raise ValueError("must be an https URL")
+    if parts.hostname.lower() in _LOCAL_HOSTS or parts.hostname.lower().endswith(".localhost"):
+        raise ValueError("must not point to localhost")
     return v
 
 
@@ -171,6 +195,7 @@ class StoreSettings(CamelModel):
     card_form_url: Text2000 = (
         ""  # provider "embed": the client-hosted card form shown in an iframe (docs/embedded-card-form.md)
     )
+    deep2k_site_id: Text200 = ""  # d2k_site value from the Deep2K dashboard; included in paid order postbacks
     client_api_url: Text2000 = ""  # the client's charge endpoint
     client_api_secret: str = Field(default_factory=lambda: new_secret("capi"))  # signs our requests to that endpoint
     shipping_flat: int = Field(default=0, ge=0)  # minor units; used when the store doesn't send shipping_amount
@@ -236,6 +261,7 @@ class StoreSettingsUpdate(CamelModel):
     card_provider: Text40 | None = None
     card_public_key: Text200 | None = None
     card_form_url: Text2000 | None = None
+    deep2k_site_id: Text200 | None = None
     client_api_url: Text2000 | None = None
     shipping_flat: int | None = Field(default=None, ge=0)
     free_shipping_min: int | None = Field(default=None, ge=0)
@@ -247,7 +273,12 @@ class StoreSettingsUpdate(CamelModel):
     def _currency(cls, v: str | None) -> str | None:
         return _check_currency(v) if v is not None else None
 
-    @field_validator("webhook_url", "logo_url", "store_url")
+    @field_validator("webhook_url")
+    @classmethod
+    def _outbound_url(cls, v: str | None) -> str | None:
+        return _check_outbound_url(v) if v is not None else None
+
+    @field_validator("logo_url", "store_url")
     @classmethod
     def _http_urls(cls, v: str | None) -> str | None:
         return _check_http_url(v) if v is not None else None
@@ -364,6 +395,7 @@ STORE_ONLY_FIELDS = frozenset(
         "notice",
         "shopify_domain",
         "shopify_storefront_token",
+        "deep2k_site_id",
     }
 )
 SHARED_FIELDS = frozenset(StoreSettings.model_fields) - STORE_ONLY_FIELDS

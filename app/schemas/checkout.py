@@ -92,6 +92,7 @@ class CompleteSessionIn(BaseModel):
     shipping_address: AddressIn = Field(default_factory=AddressIn)
     payment_method: str = ""
     card_token: Text500 = ""  # single-use token from the processor's card fields (never the card number)
+    deep2k_sid: Text200 = ""  # d2k_sid query param added by Deep2k.checkoutUrl(); stored for paid order postback
 
 
 # ---------------------------------------------------------------- outputs
@@ -210,3 +211,9 @@ class CompleteSessionOut(BaseModel):
     payment_instructions: str
     success_url: str
     redirect_url: str = ""  # redirect card flow: send the customer to the client's payment page
+    payment_method_type: str = ""  # "zelle"/"cashapp" triggers the payment steps UI on the confirmation page
+    zelle_email: str = ""  # Zelle payment destination; populated when payment_method_type == "zelle"
+    cashapp_tag: str = ""  # Cash App $tag; populated when payment_method_type == "cashapp"
+    crypto_wallet: str = ""  # wallet address; populated when payment_method_type == "crypto"
+    crypto_symbol: str = ""  # e.g. "USDT"; populated when payment_method_type == "crypto"
+    crypto_network: str = ""  # e.g. "TRON (TRC-20)"; populated when payment_method_type == "crypto"

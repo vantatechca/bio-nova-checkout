@@ -301,6 +301,7 @@ def complete_session(
         first_touch=session.first_touch,
         deep2k_anonymous_id=session.deep2k_anonymous_id,
         deep2k_session_id=session.deep2k_session_id,
+        deep2k_sid=data.deep2k_sid[:200],
         landing_path=session.landing_path,
         order_ip=stored_ip(customer_ip, ip_mode),
         order_country=geoip.lookup(customer_ip).country,

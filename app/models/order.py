@@ -86,6 +86,7 @@ class Order(Base):
     first_touch: Mapped[dict] = mapped_column(JSON, default=dict)
     deep2k_anonymous_id: Mapped[str] = mapped_column(String(200), default="")
     deep2k_session_id: Mapped[str] = mapped_column(String(200), default="")
+    deep2k_sid: Mapped[str] = mapped_column(String(200), default="")  # d2k_sid from checkout URL; used for paid order postback
     landing_path: Mapped[str] = mapped_column(String(300), default="")
     order_ip: Mapped[str] = mapped_column(String(45), default="")  # subject to VISIT_IP_MODE, like visits.ip
     order_country: Mapped[str] = mapped_column(String(2), default="")

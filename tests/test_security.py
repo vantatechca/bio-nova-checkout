@@ -108,6 +108,9 @@ class TestSettings:
         assert h.client.put("/api/admin/settings", headers=h.admin, json={"currency": "dollars"}).status_code == 400
         assert h.client.put("/api/admin/settings", headers=h.admin, json={"taxRatePercent": 150}).status_code == 400
         assert h.client.put("/api/admin/settings", headers=h.admin, json={"webhookUrl": "ftp://x"}).status_code == 400
+        assert h.client.put("/api/admin/settings", headers=h.admin, json={"webhookUrl": "http://hooks.example.com/x"}).status_code == 400
+        assert h.client.put("/api/admin/settings", headers=h.admin, json={"webhookUrl": "https://localhost/hook"}).status_code == 400
+        assert h.client.put("/api/admin/settings", headers=h.admin, json={"webhookUrl": "https://hooks.example.com/x"}).status_code == 200
         assert (
             h.client.get("/api/admin/settings", headers=h.admin).json()["storeName"] == "Acme"
         )  # failed updates changed nothing

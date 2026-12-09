@@ -192,16 +192,21 @@
     if (!result) return;
     if (result.ok && result.body.checkout_url) {
       var url = result.body.checkout_url;
-      if (window.Deep2k && window.Deep2k.beginCheckout) {
-        var done = false;
-        var go = function (u) { if (!done) { done = true; window.location.assign(u); } };
-        setTimeout(function () { go(url); }, 2500);
-        try {
-          window.Deep2k.beginCheckout(url).then(go, function () { go(url); });
-        } catch (e) { go(url); }
-      } else {
-        window.location.assign(url);
+      if (window.Deep2k) {
+        // Add d2k_sid / d2k_site query params synchronously (Section 11.1) so the checkout page
+        // can capture them and include them in the paid order postback (Section 11.2).
+        try { if (window.Deep2k.checkoutUrl) url = window.Deep2k.checkoutUrl(url); } catch (e) {}
+        if (window.Deep2k.beginCheckout) {
+          var done = false;
+          var go = function (u) { if (!done) { done = true; window.location.assign(u); } };
+          setTimeout(function () { go(url); }, 2500);
+          try {
+            window.Deep2k.beginCheckout(url).then(go, function () { go(url); });
+          } catch (e) { go(url); }
+          return;
+        }
       }
+      window.location.assign(url);
     }
     else fail(trigger, result.body && result.body.error);
   }

@@ -79,6 +79,7 @@ class Settings(BaseSettings):
     # disables the integration entirely -- it's a KPI feed for a third party, never load-bearing for checkout.
     deep2k_checkout_secret: str = ""
     deep2k_checkout_url: str = "https://new-deep2k.onrender.com/api/integrations/checkout/events"
+    deep2k_orders_url: str = "https://new-deep2k.onrender.com/api/integrations/orders/paid"
 
     @property
     def panel_ip_allowlist(self) -> frozenset[str]:

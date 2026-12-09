@@ -6,6 +6,7 @@ import { initTracking } from '/static/checkout/tracking.js';
 
 const app = document.querySelector('#app');
 const sessionId = new URLSearchParams(location.search).get('session');
+const d2kSid = new URLSearchParams(location.search).get('d2k_sid') || '';
 let session = null;
 
 // ---------------------------------------------------------------- checkout-funnel step beacons
@@ -480,6 +481,7 @@ async function submitOrder(event) {
         },
         payment_method: method?.id,
         card_token: cardToken,
+        deep2k_sid: d2kSid,
       }),
     });
     const result = await response.json();
@@ -490,7 +492,7 @@ async function submitOrder(event) {
       location.assign(payUrl);
       return;
     }
-    showConfirmation(result.order_number, result.success_url, result.payment_instructions);
+    showConfirmation(result.order_number, result.success_url, result.payment_instructions, '', result.payment_method_type || '', result.zelle_email || '', result.cashapp_tag || '', result.crypto_wallet || '', result.crypto_symbol || '', result.crypto_network || '');
   } catch (err) {
     error.textContent = err.message;
     error.scrollIntoView({ block: 'center', behavior: 'smooth' });
@@ -504,19 +506,155 @@ function chip(label, value) {
   return `<span class="chip">${label} <b>${esc(value)}</b><button type="button" data-copy="${esc(value)}">${icon('copy')} Copy</button></span>`;
 }
 
-function showConfirmation(orderNumber, successUrl, paymentInstructions, paymentUrl = '') {
+function showConfirmation(orderNumber, successUrl, paymentInstructions, paymentUrl = '', paymentMethodType = '', zelleEmail = '', cashappTag = '', cryptoWallet = '', cryptoSymbol = '', cryptoNetwork = '') {
   const url = safeHttpUrl(successUrl);
   const payAgain = safeHttpUrl(paymentUrl);
   const owing = Boolean(paymentInstructions);
+  const isZelle = paymentMethodType === 'zelle' && owing && !payAgain;
+  const isCashApp = paymentMethodType === 'cashapp' && owing && !payAgain;
+  const isCrypto = paymentMethodType === 'crypto' && owing && !payAgain;
   setStepper(3); // all steps complete
   app.className = 'layout single';
+
+  const zelleHtml = isZelle ? `
+    <div class="pay-box zelle-pay">
+      <p class="zelle-pay-title">Pay with Zelle</p>
+      <div class="zelle-num-box">
+        <span class="znl">Order number</span>
+        <span class="znv">#${esc(orderNumber)}</span>
+      </div>
+      <div class="zelle-step">
+        <span class="zelle-badge">1</span>
+        <div class="zelle-step-body">
+          <h4>Send your Zelle payment</h4>
+          <p>Send the exact order total through your banking app to <b>${esc(zelleEmail)}</b> using Zelle.</p>
+          <p>In the Zelle memo, enter ONLY the first and last name used on your order. Do not include an order number, company name or any other text.</p>
+          <p>Keep your bank confirmation. Your order will be prepared after our team confirms that the full payment has arrived.</p>
+          <button type="button" class="zelle-copy" id="zelle-copy-btn">Copy payment email</button>
+        </div>
+      </div>
+      <div class="zelle-step">
+        <span class="zelle-badge">2</span>
+        <div class="zelle-step-body">
+          <h4>Tell us when you've paid</h4>
+          <p>Upload your receipt or enter the transaction ID or confirmation number from your bank. This does not make another charge.</p>
+          <div id="zelle-form">
+            <div class="zelle-field">
+              <label>Payment receipt</label>
+              <input type="file" id="zelle-file" accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf">
+              <span class="hint">JPG, PNG or PDF · Maximum 3 MB. Only the store team can open your receipt.</span>
+            </div>
+            <div class="zelle-field">
+              <label>Bank confirmation number <span style="font-weight:400;color:var(--text-3)">(optional with a receipt)</span></label>
+              <input type="text" id="zelle-bank" placeholder="Bank confirmation number">
+              <span class="hint">This is from your bank's payment confirmation. It is separate from the note you entered in Zelle.</span>
+            </div>
+            <button type="button" class="zelle-submit-btn" id="zelle-submit-btn">Submit payment for review</button>
+            <p class="zelle-err" id="zelle-err" hidden></p>
+          </div>
+          <p class="zelle-fine">We prepare your order after confirming the money arrived. A receipt alone does not confirm payment.</p>
+          <p class="zelle-fine">Follow the payment instructions exactly, including what to put in the payment note. We'll prepare your order after payment is confirmed.</p>
+        </div>
+      </div>
+    </div>` : isCashApp ? `
+    <div class="pay-box zelle-pay">
+      <p class="zelle-pay-title">Pay with Cash App</p>
+      <div class="zelle-num-box">
+        <span class="znl">Order number</span>
+        <span class="znv">#${esc(orderNumber)}</span>
+      </div>
+      <div class="zelle-step">
+        <span class="zelle-badge">1</span>
+        <div class="zelle-step-body">
+          <h4>Send your Cash App payment</h4>
+          <p>Send the exact order total to <b>${esc(cashappTag)}</b> in Cash App. Check the recipient name before sending.</p>
+          <p>In the payment note, enter the first and last name used on your order so our team can match your payment.</p>
+          <p>Keep your Cash App receipt. Upload it or enter the transaction ID on this page after paying. Your order will be prepared after our team confirms that the full payment has arrived.</p>
+          <button type="button" class="zelle-copy" id="cashapp-copy-btn">Copy Cash App tag</button>
+        </div>
+      </div>
+      <div class="zelle-step">
+        <span class="zelle-badge">2</span>
+        <div class="zelle-step-body">
+          <h4>Tell us when you've paid</h4>
+          <p>Upload your receipt or enter the transaction ID or confirmation number from Cash App. This does not make another charge.</p>
+          <div id="cashapp-form">
+            <div class="zelle-field">
+              <label>Payment receipt</label>
+              <input type="file" id="cashapp-file" accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf">
+              <span class="hint">JPG, PNG or PDF · Maximum 3 MB. Only the store team can open your receipt.</span>
+            </div>
+            <div class="zelle-field">
+              <label>Cash App transaction ID <span style="font-weight:400;color:var(--text-3)">(optional with a receipt)</span></label>
+              <input type="text" id="cashapp-txid" placeholder="Cash App transaction ID">
+              <span class="hint">Find this in the payment details in Cash App. It is separate from your payment note.</span>
+            </div>
+            <button type="button" class="zelle-submit-btn" id="cashapp-submit-btn">Submit payment for review</button>
+            <p class="zelle-err" id="cashapp-err" hidden></p>
+          </div>
+          <p class="zelle-fine">We prepare your order after confirming the money arrived. A receipt alone does not confirm payment.</p>
+          <p class="zelle-fine">Follow the payment instructions exactly, including what to put in the payment note. We'll prepare your order after payment is confirmed.</p>
+        </div>
+      </div>
+    </div>` : isCrypto ? `
+    <div class="pay-box zelle-pay">
+      <p class="zelle-pay-title">Pay with ${esc(cryptoSymbol)} · ${esc(cryptoNetwork)}</p>
+      <div class="zelle-num-box">
+        <span class="znl">Order number</span>
+        <span class="znv">#${esc(orderNumber)}</span>
+      </div>
+      <div class="zelle-step">
+        <span class="zelle-badge">1</span>
+        <div class="zelle-step-body">
+          <h4>Send ${esc(cryptoSymbol)} on ${esc(cryptoNetwork)}</h4>
+          <p class="crypto-amount-label">Amount to send</p>
+          <p class="crypto-amount">${esc((session.total / 100).toFixed(2))} ${esc(cryptoSymbol)}</p>
+          <p class="crypto-network-row">Network: <strong>${esc(cryptoNetwork)}</strong></p>
+          <div class="crypto-warning">Send only ${esc(cryptoSymbol)} on ${esc(cryptoNetwork)}. Another token or network can result in lost funds. Pay network or withdrawal fees separately so the full amount arrives.</div>
+          <div class="crypto-qr-wrap">
+            <img class="crypto-qr" src="https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(cryptoWallet)}&bgcolor=f0f4ff&color=0a47d6" alt="Wallet address QR code" width="200" height="200">
+            <p class="crypto-qr-caption">Scan the receiving address. Select ${esc(cryptoSymbol)} and ${esc(cryptoNetwork)} in your wallet.</p>
+          </div>
+          <div class="crypto-addr-box">
+            <span class="crypto-addr-label">Receiving wallet address</span>
+            <span class="crypto-addr">${esc(cryptoWallet)}</span>
+          </div>
+          <p class="crypto-rate">Order conversion: 1 ${esc(cryptoSymbol)} per US$1. This rate and amount were fixed when you placed the order.</p>
+          <button type="button" class="zelle-copy" id="crypto-copy-btn">Copy wallet address</button>
+        </div>
+      </div>
+      <div class="zelle-step">
+        <span class="zelle-badge">2</span>
+        <div class="zelle-step-body">
+          <h4>Tell us when you've paid</h4>
+          <p>Upload your receipt or enter the transaction ID or confirmation number from your wallet or withdrawal history. This does not make another charge.</p>
+          <div id="crypto-form">
+            <div class="zelle-field">
+              <label>Payment receipt</label>
+              <input type="file" id="crypto-file" accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf">
+              <span class="hint">JPG, PNG or PDF · Maximum 3 MB. Only the store team can open your receipt.</span>
+            </div>
+            <div class="zelle-field">
+              <label>Transaction hash (TXID) <span style="font-weight:400;color:var(--text-3)">(optional with a receipt)</span></label>
+              <input type="text" id="crypto-txid" placeholder="Transaction hash (TXID)">
+              <span class="hint">Copy the transaction hash from your wallet or withdrawal history after sending ${esc(cryptoSymbol)}. A receipt can be uploaded instead.</span>
+            </div>
+            <button type="button" class="zelle-submit-btn" id="crypto-submit-btn">Submit payment for review</button>
+            <p class="zelle-err" id="crypto-err" hidden></p>
+          </div>
+          <p class="zelle-fine">We prepare your order after confirming the money arrived. A receipt alone does not confirm payment.</p>
+          <p class="zelle-fine">Follow the payment instructions exactly. We'll prepare your order after payment is confirmed.</p>
+        </div>
+      </div>
+    </div>` : (owing && !payAgain ? `<div class="pay-box"><h3>${icon('transfer')} Complete your payment</h3><p>${esc(paymentInstructions)}</p></div>` : '');
+
   app.innerHTML = `
     <section class="confirmation">
       <div class="burst"><svg viewBox="0 0 92 92" aria-hidden="true"><circle class="ring" cx="46" cy="46" r="46" transform="rotate(-90 46 46)"/><path class="tick" d="M28 47.5 41 60.5 65 34"/></svg></div>
       <h2>${payAgain ? `Order #${esc(orderNumber)} is waiting for payment.` : `Thank you! Order #${esc(orderNumber)} is placed.`}</h2>
       <p class="lead">${payAgain ? "Your payment hasn't been confirmed yet. Continue to the secure payment page to finish." : owing ? "Just one more step: send your payment and we'll take it from there." : "We've emailed your receipt and will keep you posted."}</p>
       <div class="chips">${chip('Order', `#${orderNumber}`)}${owing ? chip('Amount', money(session.total)) : ''}</div>
-      ${owing && !payAgain ? `<div class="pay-box"><h3>${icon('transfer')} Complete your payment</h3><p>${esc(paymentInstructions)}</p></div>` : ''}
+      ${zelleHtml}
       ${payAgain ? `<a class="cta-link" href="${esc(payAgain)}">Continue to payment</a>` : ''}
       ${noticeHtml()}
       <ol class="timeline">
@@ -534,6 +672,152 @@ function showConfirmation(orderNumber, successUrl, paymentInstructions, paymentU
       button.innerHTML = `${icon('check')} Copied`;
       setTimeout(() => { button.classList.remove('copied'); button.innerHTML = `${icon('copy')} Copy`; }, 1800);
     }));
+
+  if (isZelle) {
+    // Copy email button
+    document.getElementById('zelle-copy-btn')?.addEventListener('click', async function () {
+      try { await navigator.clipboard.writeText(zelleEmail); } catch { /* unavailable */ }
+      this.textContent = '✓ Copied';
+      this.classList.add('copied');
+      setTimeout(() => { this.textContent = 'Copy payment email'; this.classList.remove('copied'); }, 1800);
+    });
+
+    // Receipt submission
+    document.getElementById('zelle-submit-btn')?.addEventListener('click', async () => {
+      const fileInput = document.getElementById('zelle-file');
+      const bankInput = document.getElementById('zelle-bank');
+      const submitBtn = document.getElementById('zelle-submit-btn');
+      const errEl = document.getElementById('zelle-err');
+      const form = document.getElementById('zelle-form');
+      const file = fileInput?.files?.[0];
+      const bankRef = bankInput?.value?.trim() || '';
+
+      if (!file && !bankRef) {
+        errEl.textContent = 'Please upload a receipt or enter a bank confirmation number.';
+        errEl.hidden = false;
+        return;
+      }
+      errEl.hidden = true;
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Submitting…';
+
+      try {
+        const fd = new FormData();
+        if (file) fd.append('file', file);
+        if (bankRef) fd.append('bank_ref', bankRef);
+        const r = await fetch(`/api/public/sessions/${encodeURIComponent(sessionId)}/payment-receipt`, {
+          method: 'POST',
+          body: fd,
+        });
+        if (!r.ok) {
+          const body = await r.json().catch(() => ({}));
+          throw new Error(body.detail || body.error || 'Could not submit. Please try again.');
+        }
+        form.innerHTML = '<div class="zelle-ok">✓ Payment evidence received — our team will verify and confirm your order.</div>';
+      } catch (err) {
+        errEl.textContent = err.message;
+        errEl.hidden = false;
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Submit payment for review';
+      }
+    });
+  }
+
+  if (isCrypto) {
+    document.getElementById('crypto-copy-btn')?.addEventListener('click', async function () {
+      try { await navigator.clipboard.writeText(cryptoWallet); } catch { /* unavailable */ }
+      this.textContent = '✓ Copied';
+      this.classList.add('copied');
+      setTimeout(() => { this.textContent = 'Copy wallet address'; this.classList.remove('copied'); }, 1800);
+    });
+
+    document.getElementById('crypto-submit-btn')?.addEventListener('click', async () => {
+      const fileInput = document.getElementById('crypto-file');
+      const txidInput = document.getElementById('crypto-txid');
+      const submitBtn = document.getElementById('crypto-submit-btn');
+      const errEl = document.getElementById('crypto-err');
+      const form = document.getElementById('crypto-form');
+      const file = fileInput?.files?.[0];
+      const bankRef = txidInput?.value?.trim() || '';
+
+      if (!file && !bankRef) {
+        errEl.textContent = 'Please upload a receipt or enter a transaction hash (TXID).';
+        errEl.hidden = false;
+        return;
+      }
+      errEl.hidden = true;
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Submitting…';
+
+      try {
+        const fd = new FormData();
+        if (file) fd.append('file', file);
+        if (bankRef) fd.append('bank_ref', bankRef);
+        const r = await fetch(`/api/public/sessions/${encodeURIComponent(sessionId)}/payment-receipt`, {
+          method: 'POST',
+          body: fd,
+        });
+        if (!r.ok) {
+          const body = await r.json().catch(() => ({}));
+          throw new Error(body.detail || body.error || 'Could not submit. Please try again.');
+        }
+        form.innerHTML = '<div class="zelle-ok">✓ Payment evidence received — our team will verify and confirm your order.</div>';
+      } catch (err) {
+        errEl.textContent = err.message;
+        errEl.hidden = false;
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Submit payment for review';
+      }
+    });
+  }
+
+  if (isCashApp) {
+    document.getElementById('cashapp-copy-btn')?.addEventListener('click', async function () {
+      try { await navigator.clipboard.writeText(cashappTag); } catch { /* unavailable */ }
+      this.textContent = '✓ Copied';
+      this.classList.add('copied');
+      setTimeout(() => { this.textContent = 'Copy Cash App tag'; this.classList.remove('copied'); }, 1800);
+    });
+
+    document.getElementById('cashapp-submit-btn')?.addEventListener('click', async () => {
+      const fileInput = document.getElementById('cashapp-file');
+      const txidInput = document.getElementById('cashapp-txid');
+      const submitBtn = document.getElementById('cashapp-submit-btn');
+      const errEl = document.getElementById('cashapp-err');
+      const form = document.getElementById('cashapp-form');
+      const file = fileInput?.files?.[0];
+      const bankRef = txidInput?.value?.trim() || '';
+
+      if (!file && !bankRef) {
+        errEl.textContent = 'Please upload a receipt or enter a Cash App transaction ID.';
+        errEl.hidden = false;
+        return;
+      }
+      errEl.hidden = true;
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Submitting…';
+
+      try {
+        const fd = new FormData();
+        if (file) fd.append('file', file);
+        if (bankRef) fd.append('bank_ref', bankRef);
+        const r = await fetch(`/api/public/sessions/${encodeURIComponent(sessionId)}/payment-receipt`, {
+          method: 'POST',
+          body: fd,
+        });
+        if (!r.ok) {
+          const body = await r.json().catch(() => ({}));
+          throw new Error(body.detail || body.error || 'Could not submit. Please try again.');
+        }
+        form.innerHTML = '<div class="zelle-ok">✓ Payment evidence received — our team will verify and confirm your order.</div>';
+      } catch (err) {
+        errEl.textContent = err.message;
+        errEl.hidden = false;
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Submit payment for review';
+      }
+    });
+  }
 }
 
 // Coming back with the browser's Back button can restore the page frozen on "Redirecting…": start over from the saved state.

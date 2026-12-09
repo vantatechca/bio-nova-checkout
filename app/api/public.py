@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import secrets
 
-from fastapi import APIRouter, Query, Request, Response
+from fastapi import APIRouter, File, Form, Query, Request, Response, UploadFile
 
 from app.api.deps import Config, DbSession, base_url
-from app.errors import AppError, BadGateway, BadRequest
+from app.errors import AppError, BadGateway, BadRequest, NotFound
 from app.models import STEPS
+from app.models.order_receipt import ALLOWED_MIME_TYPES, MAX_RECEIPT_BYTES, OrderReceipt
+from app.models.types import utcnow
 from app.repositories import CheckoutEventRepository, OrderRepository
 from app.schemas.checkout import CompleteSessionIn, CompleteSessionOut, PublicSessionOut
 from app.security import checkout_limiter, client_ip, complete_limiter
@@ -99,21 +101,25 @@ def place_order(session_id: str, data: CompleteSessionIn, request: Request, db: 
             method_id=data.payment_method,
         )
         raise
-    if created:
-        # only card payments go through a real charge attempt that could have been declined or retried; bank
-        # transfers and the test gateway always succeed trivially, so logging them would just be noise here.
-        store = checkout.store_for(config, store_id).settings
-        method = next((m for m in store.payment_methods if m.id == order.payment_method_id), None)
-        if method and method.type == "card":
-            payment_attempts.record_outcome(
-                store_id=store_id, session_id=session_id, outcome="succeeded", method_id=order.payment_method_id
-            )
+    store_settings = checkout.store_for(config, store_id).settings
+    method = next((m for m in store_settings.payment_methods if m.id == order.payment_method_id), None)
+    if created and method and method.type == "card":
+        # only card payments go through a real charge attempt that could have been declined or retried
+        payment_attempts.record_outcome(
+            store_id=store_id, session_id=session_id, outcome="succeeded", method_id=order.payment_method_id
+        )
     return CompleteSessionOut(
         order_number=order.number,
         payment_status=order.payment_status,
         payment_instructions="" if order.payment_status == "paid" else order.payment_instructions,
         success_url=checkout.build_success_url(session, order),
         redirect_url=redirect_url,
+        payment_method_type=method.type if method else "",
+        zelle_email=method.zelle_email if (method and method.type == "zelle") else "",
+        cashapp_tag=method.cashapp_tag if (method and method.type == "cashapp") else "",
+        crypto_wallet=method.crypto_wallet if (method and method.type == "crypto") else "",
+        crypto_symbol=method.crypto_symbol if (method and method.type == "crypto") else "",
+        crypto_network=method.crypto_network if (method and method.type == "crypto") else "",
     )
 
 
@@ -144,6 +150,67 @@ def deep2k_started(session_id: str, request: Request, db: DbSession, handoff_tok
             currency=session.currency,
             once=True,
         )
+    return Response(status_code=204)
+
+
+@router.post("/sessions/{session_id}/payment-receipt", status_code=204)
+async def submit_payment_receipt(
+    session_id: str,
+    db: DbSession,
+    request: Request,
+    file: UploadFile | None = File(default=None),
+    bank_ref: str = Form(default="", max_length=200),
+) -> Response:
+    """Customer submits Zelle payment evidence (receipt file and/or bank confirmation number).
+
+    Stored against the order for the admin team to review. Never marks the order as paid on its own.
+    """
+    checkout_limiter.hit(client_ip(request))
+    session = checkout.get_session(db, session_id)
+    if not session.order_id:
+        raise BadRequest("No order placed yet for this session")
+    order = OrderRepository(db).get(session.order_id)
+    if order is None:
+        raise NotFound("Order not found")
+
+    file_data: bytes | None = None
+    file_name = ""
+    file_type = ""
+    file_size = 0
+
+    if file and file.filename:
+        ct = (file.content_type or "").lower().split(";")[0].strip()
+        if ct not in ALLOWED_MIME_TYPES:
+            raise BadRequest("Receipt must be a JPG, PNG or PDF")
+        raw = await file.read(MAX_RECEIPT_BYTES + 1)
+        if len(raw) > MAX_RECEIPT_BYTES:
+            raise BadRequest("Receipt must be 3 MB or smaller")
+        file_data = raw
+        file_name = (file.filename or "")[:200]
+        file_type = ct
+        file_size = len(raw)
+
+    if not file_data and not bank_ref.strip():
+        raise BadRequest("Please upload a receipt or enter a bank confirmation number")
+
+    db.add(OrderReceipt(
+        order_number=order.number,
+        file_name=file_name,
+        file_type=file_type,
+        file_size=file_size,
+        file_data=file_data,
+        bank_ref=bank_ref.strip()[:200],
+    ))
+    parts = []
+    if bank_ref.strip():
+        parts.append(f"bank ref: {bank_ref.strip()[:80]}")
+    if file_name:
+        parts.append(f"file: {file_name}")
+    now = utcnow()
+    order.add_event(
+        "Payment evidence submitted" + (f" — {', '.join(parts)}" if parts else ""), now
+    )
+    order.updated_at = now
     return Response(status_code=204)
 
 

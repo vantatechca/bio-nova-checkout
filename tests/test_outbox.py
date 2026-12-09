@@ -128,7 +128,7 @@ class TestWebhooks:
         assert h.sql("SELECT state, attempts FROM webhook_deliveries")[0] == ("failed", 4)
 
     def test_unreachable_receiver_records_the_error(self, h):
-        h.configure(webhookUrl="http://127.0.0.1:9/hook")
+        h.configure(webhookUrl="https://127.0.0.1:9/hook")
         h.place_order("bank")
         h.run_worker()
         state, status, error = h.sql("SELECT state, http_status, error FROM webhook_deliveries")[0]

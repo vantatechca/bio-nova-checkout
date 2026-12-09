@@ -234,11 +234,20 @@ export async function loadSettings() {
         <input type="checkbox" class="switch" data-i="${i}" data-k="enabled" ${m.enabled ? 'checked' : ''} title="Enabled" aria-label="Enabled">
         <input data-i="${i}" data-k="label" value="${esc(m.label)}" placeholder="Label">
         <input data-i="${i}" data-k="instructions" value="${esc(m.instructions)}" placeholder="Instructions shown to the customer">
-        <select data-i="${i}" data-k="type" aria-label="Type">
+        <select data-i="${i}" data-k="type" data-role="type-sel" aria-label="Type">
           <option value="offline" ${m.type === 'offline' ? 'selected' : ''}>Offline (manual)</option>
           <option value="card" ${m.type === 'card' ? 'selected' : ''}>Card (client's processor)</option>
           <option value="test" ${m.type === 'test' ? 'selected' : ''}>Test (auto-paid)</option>
+          <option value="zelle" ${m.type === 'zelle' ? 'selected' : ''}>Zelle</option>
+          <option value="cashapp" ${m.type === 'cashapp' ? 'selected' : ''}>Cash App</option>
+          <option value="crypto" ${m.type === 'crypto' ? 'selected' : ''}>Crypto (USDT, BTC, etc.)</option>
         </select>
+        ${m.type === 'zelle' ? `<input data-i="${i}" data-k="zelleEmail" value="${esc(m.zelleEmail || '')}" placeholder="Zelle email (e.g. payments@store.com)">` : ''}
+        ${m.type === 'cashapp' ? `<input data-i="${i}" data-k="cashappTag" value="${esc(m.cashappTag || '')}" placeholder="Cash App tag (e.g. $STORENAME)">` : ''}
+        ${m.type === 'crypto' ? `
+          <input data-i="${i}" data-k="cryptoSymbol" value="${esc(m.cryptoSymbol || '')}" placeholder="Token (e.g. USDT)" style="max-width:120px">
+          <input data-i="${i}" data-k="cryptoNetwork" value="${esc(m.cryptoNetwork || '')}" placeholder="Network (e.g. TRON (TRC-20))">
+          <input data-i="${i}" data-k="cryptoWallet" value="${esc(m.cryptoWallet || '')}" placeholder="Wallet address" style="font-family:monospace;font-size:13px">` : ''}
         <button class="danger icon-only" data-remove="${i}" title="Remove" aria-label="Remove">${icon('x')}</button>
       </div>`).join('');
     $$('[data-k]', methodsBox).forEach((input) => {
@@ -246,6 +255,8 @@ export async function loadSettings() {
       input.addEventListener('input', update);
       input.addEventListener('change', update);
     });
+    $$('[data-role=type-sel]', methodsBox).forEach((sel) =>
+      sel.addEventListener('change', () => drawMethods()));
     $$('[data-remove]', methodsBox).forEach((button) =>
       button.addEventListener('click', () => { paymentMethods.splice(button.dataset.remove, 1); drawMethods(); }));
   };

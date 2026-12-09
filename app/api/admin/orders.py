@@ -8,6 +8,8 @@ from fastapi import APIRouter, Query
 from fastapi.responses import Response
 
 from app.api.deps import Config, DbSession, StoreScope
+from app.errors import NotFound
+from app.models.order_receipt import OrderReceipt
 from app.repositories import OrderRepository
 from app.schemas.orders import OrderListOut, OrderOut, OrderUpdateIn
 from app.services import orders
@@ -85,3 +87,20 @@ def get_order(key: str, db: DbSession, store: StoreScope):
 @router.patch("/{key}", response_model=OrderOut)
 def update_order(key: str, data: OrderUpdateIn, db: DbSession, config: Config, store: StoreScope):
     return orders.update_order(db, config, key, data, store)
+
+
+@router.get("/{key}/receipt/{receipt_id}")
+def download_receipt(key: str, receipt_id: int, db: DbSession, store: StoreScope) -> Response:
+    """Download a Zelle payment receipt file submitted by the customer."""
+    order = orders.get_order(db, key, store)
+    receipt = db.get(OrderReceipt, receipt_id)
+    if receipt is None or receipt.order_number != order.number:
+        raise NotFound("Receipt not found")
+    if not receipt.file_data:
+        raise NotFound("No file for this receipt")
+    name = receipt.file_name or "receipt"
+    return Response(
+        content=receipt.file_data,
+        media_type=receipt.file_type or "application/octet-stream",
+        headers={"Content-Disposition": f'attachment; filename="{name}"'},
+    )
