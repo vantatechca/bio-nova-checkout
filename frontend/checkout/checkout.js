@@ -264,22 +264,55 @@ const PAYMENT_ICONS = { bank: 'bank', test: 'flask', card: 'card' };
 const TYPE_ICONS = { card: 'card', zelle: 'bank', cashapp: 'phone', crypto: 'transfer' };
 function paymentMethodsHtml() {
   if (!session.paymentMethods.length) return '<p class="error">No payment methods are available right now.</p>';
+  const cryptos = session.paymentMethods.filter((m) => m.type === 'crypto');
+  const others = session.paymentMethods.filter((m) => m.type !== 'crypto');
+
   const [only] = session.paymentMethods;
   if (session.paymentMethods.length === 1 && only.type === 'card') {
-    // Card is the only way to pay: nothing to choose, so show a heading with the card form directly beneath it.
     return `
       <div class="pay-single"><span class="pay-icon">${icon('card')}</span>
         <div><span class="pay-title">${esc(only.label)}</span>${only.instructions ? `<small>${esc(only.instructions)}</small>` : ''}</div></div>
       <input type="radio" name="payment" value="${esc(only.id)}" checked hidden>
       <div class="card-fields" data-card-fields></div>`;
   }
-  return `<div class="pay-list" role="radiogroup" aria-label="Payment method">${session.paymentMethods.map((method, i) => `
+
+  const otherItems = others.map((method, i) => `
     <label class="pay-card">
       <input type="radio" name="payment" value="${esc(method.id)}" ${i === 0 ? 'checked' : ''}>
       <span class="pay-icon">${icon(PAYMENT_ICONS[method.id] ?? TYPE_ICONS[method.type] ?? 'transfer')}</span>
       <span class="pay-body"><span class="pay-title">${esc(method.label)}</span>${method.instructions ? `<span class="pay-sub"><small>${esc(method.instructions)}</small></span>` : ''}</span>
       <span class="pay-check">${icon('check')}</span>
-    </label>${method.type === 'card' ? '<div class="card-fields" data-card-fields hidden></div>' : ''}`).join('')}</div>`;
+    </label>${method.type === 'card' ? '<div class="card-fields" data-card-fields hidden></div>' : ''}`).join('');
+
+  let cryptoItem = '';
+  if (cryptos.length === 1) {
+    const m = cryptos[0];
+    cryptoItem = `
+      <label class="pay-card">
+        <input type="radio" name="payment" value="${esc(m.id)}" ${others.length === 0 ? 'checked' : ''}>
+        <span class="pay-icon">${icon('transfer')}</span>
+        <span class="pay-body"><span class="pay-title">${esc(m.label)}</span>${m.instructions ? `<span class="pay-sub"><small>${esc(m.instructions)}</small></span>` : ''}</span>
+        <span class="pay-check">${icon('check')}</span>
+      </label>`;
+  } else if (cryptos.length > 1) {
+    const startChecked = others.length === 0;
+    cryptoItem = `
+      <label class="pay-card">
+        <input type="radio" name="payment" value="__crypto__" ${startChecked ? 'checked' : ''}>
+        <span class="pay-icon">${icon('transfer')}</span>
+        <span class="pay-body"><span class="pay-title">Crypto (USDT)</span><span class="pay-sub"><small>${cryptos.map((m) => esc(m.label)).join(' · ')}</small></span></span>
+        <span class="pay-check">${icon('check')}</span>
+      </label>
+      <div class="crypto-net-picker" ${startChecked ? '' : 'hidden'}>
+        ${cryptos.map((m, i) => `
+          <label class="crypto-net-opt">
+            <input type="radio" name="crypto_network" value="${esc(m.id)}" ${i === 0 ? 'checked' : ''}>
+            <span>${esc(m.label)}</span>
+          </label>`).join('')}
+      </div>`;
+  }
+
+  return `<div class="pay-list" role="radiogroup" aria-label="Payment method">${otherItems}${cryptoItem}</div>`;
 }
 
 // ---------------------------------------------------------------- card fields (the processor's, never ours)
@@ -287,6 +320,10 @@ let cardHandle = null; // { tokenize(), destroy() } from the card provider once 
 
 const selectedMethod = () => {
   const id = document.querySelector('input[name=payment]:checked')?.value;
+  if (id === '__crypto__') {
+    const networkId = document.querySelector('input[name=crypto_network]:checked')?.value;
+    return session.paymentMethods.find((m) => m.id === networkId);
+  }
   return session.paymentMethods.find((m) => m.id === id);
 };
 
@@ -323,6 +360,13 @@ function wirePaymentMethods() {
     radio.addEventListener('change', () => {
       fireStep('method_chosen');
       syncCardFields();
+      const picker = document.querySelector('.crypto-net-picker');
+      if (picker) picker.hidden = radio.value !== '__crypto__';
+      const button = document.querySelector('#submit');
+      if (button && !button.disabled) button.textContent = ctaLabel();
+    }));
+  document.querySelectorAll('input[name=crypto_network]').forEach((radio) =>
+    radio.addEventListener('change', () => {
       const button = document.querySelector('#submit');
       if (button && !button.disabled) button.textContent = ctaLabel();
     }));
