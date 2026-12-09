@@ -296,19 +296,23 @@ function paymentMethodsHtml() {
       </label>`;
   } else if (cryptos.length > 1) {
     const startChecked = others.length === 0;
+    const networkNames = cryptos.map((m) => esc(m.crypto_network || m.label)).join(' or ');
     cryptoItem = `
       <label class="pay-card">
         <input type="radio" name="payment" value="__crypto__" ${startChecked ? 'checked' : ''}>
         <span class="pay-icon">${icon('transfer')}</span>
-        <span class="pay-body"><span class="pay-title">Crypto (USDT)</span><span class="pay-sub"><small>${cryptos.map((m) => esc(m.label)).join(' · ')}</small></span></span>
+        <span class="pay-body"><span class="pay-title">Crypto (USDT)</span><span class="pay-sub"><small>${networkNames}</small></span></span>
         <span class="pay-check">${icon('check')}</span>
       </label>
       <div class="crypto-net-picker" ${startChecked ? '' : 'hidden'}>
-        ${cryptos.map((m, i) => `
-          <label class="crypto-net-opt">
-            <input type="radio" name="crypto_network" value="${esc(m.id)}" ${i === 0 ? 'checked' : ''}>
-            <span>${esc(m.label)}</span>
-          </label>`).join('')}
+        <p class="crypto-net-label">Select network</p>
+        <div class="crypto-net-opts">
+          ${cryptos.map((m, i) => `
+            <label class="crypto-net-opt">
+              <input type="radio" name="crypto_network" value="${esc(m.id)}" ${i === 0 ? 'checked' : ''}>
+              <span>${esc(m.crypto_network || m.label)}</span>
+            </label>`).join('')}
+        </div>
       </div>`;
   }
 

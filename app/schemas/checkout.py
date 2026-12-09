@@ -137,6 +137,7 @@ class PaymentMethodPublic(BaseModel):
     label: str
     type: str  # "offline" | "test" | "card"
     instructions: str
+    crypto_network: str = ""  # e.g. "TRON (TRC-20)"; only set for type=="crypto"
 
 
 class CardPublic(BaseModel):

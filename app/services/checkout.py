@@ -157,6 +157,7 @@ def public_view(config: AppConfig, session: CheckoutSession, order: Order | None
                 total=format_money(session.total, session.currency),
                 store=store.store_name,
             ),
+            crypto_network=m.crypto_network if m.type == "crypto" else "",
         )
         for m in store.payment_methods
         if m.enabled and (m.type != "card" or card_ready)  # card needs its processor configured
