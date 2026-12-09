@@ -232,7 +232,14 @@ function promoCardHtml() {
     </div>`;
 }
 
+/** Percentage-off-subtotal discount for paying with ``method`` (0 for none / no method chosen yet). Matches
+ * the server's own calculation in app.services.checkout.complete_session, so the figure shown here is never
+ * more than a preview of what placing the order will actually charge. */
+const discountFor = (method) => method ? Math.round(session.subtotal * (method.discount_percent || 0) / 100) : 0;
+
 function summaryHtml() {
+  const method = selectedMethod();
+  const discount = discountFor(method);
   const count = session.items.reduce((n, i) => n + i.quantity, 0);
   const savings = session.items.reduce((sum, i) => sum + Math.max(0, (i.compare_at_amount || 0) - i.unit_amount) * i.quantity, 0);
   const items = session.items.map((item) => {
@@ -253,7 +260,8 @@ function summaryHtml() {
         <div class="line"><span>Shipping</span><span class="num">${session.shipping ? money(session.shipping) : '<span class="free">Free</span>'}</span></div>
         ${session.tax ? `<div class="line"><span>Tax</span><span class="num">${money(session.tax)}</span></div>` : ''}
         ${savings > 0 ? `<div class="line savings"><span>You saved off MSRP</span><span class="num">−${money(savings)}</span></div>` : ''}
-        <div class="line total"><span>Total</span><span class="num"><small>${esc(session.currency)}</small>${money(session.total)}</span></div>
+        ${discount > 0 ? `<div class="line savings"><span>${esc(method.label)} discount</span><span class="num">−${money(discount)}</span></div>` : ''}
+        <div class="line total"><span>Total</span><span class="num"><small>${esc(session.currency)}</small>${money(session.total - discount)}</span></div>
       </div>
       ${promoHtml()}
     </aside>`;
@@ -276,11 +284,13 @@ function paymentMethodsHtml() {
       <div class="card-fields" data-card-fields></div>`;
   }
 
+  const discountBadge = (method) => method.discount_percent ? `<span class="bf-badge">${method.discount_percent}% off</span>` : '';
+
   const otherItems = others.map((method, i) => `
     <label class="pay-card">
       <input type="radio" name="payment" value="${esc(method.id)}" ${i === 0 ? 'checked' : ''}>
       <span class="pay-icon">${icon(PAYMENT_ICONS[method.id] ?? TYPE_ICONS[method.type] ?? 'transfer')}</span>
-      <span class="pay-body"><span class="pay-title">${esc(method.label)}</span>${method.instructions ? `<span class="pay-sub"><small>${esc(method.instructions)}</small></span>` : ''}</span>
+      <span class="pay-body"><span class="pay-title">${esc(method.label)}${discountBadge(method)}</span>${method.instructions ? `<span class="pay-sub"><small>${esc(method.instructions)}</small></span>` : ''}</span>
       <span class="pay-check">${icon('check')}</span>
     </label>${method.type === 'card' ? '<div class="card-fields" data-card-fields hidden></div>' : ''}`).join('');
 
@@ -291,7 +301,7 @@ function paymentMethodsHtml() {
       <label class="pay-card">
         <input type="radio" name="payment" value="${esc(m.id)}" ${others.length === 0 ? 'checked' : ''}>
         <span class="pay-icon">${icon('transfer')}</span>
-        <span class="pay-body"><span class="pay-title">${esc(m.label)}</span>${m.instructions ? `<span class="pay-sub"><small>${esc(m.instructions)}</small></span>` : ''}</span>
+        <span class="pay-body"><span class="pay-title">${esc(m.label)}${discountBadge(m)}</span>${m.instructions ? `<span class="pay-sub"><small>${esc(m.instructions)}</small></span>` : ''}</span>
         <span class="pay-check">${icon('check')}</span>
       </label>`;
   } else if (cryptos.length > 1) {
@@ -310,7 +320,7 @@ function paymentMethodsHtml() {
           ${cryptos.map((m, i) => `
             <label class="crypto-net-opt">
               <input type="radio" name="crypto_network" value="${esc(m.id)}" ${i === 0 ? 'checked' : ''}>
-              <span>${esc(m.crypto_network || m.label)}</span>
+              <span>${esc(m.crypto_network || m.label)}${discountBadge(m)}</span>
             </label>`).join('')}
         </div>
       </div>`;
@@ -355,8 +365,15 @@ async function syncCardFields() {
   }
 }
 
-/** "Pay · $55.00" for cards, "Place order · $55.00" for methods that are paid afterwards. */
-const ctaLabel = (method = selectedMethod()) => `${method?.type === 'card' ? 'Pay' : 'Place order'} · ${money(session.total)}`;
+/** "Pay · $55.00" for cards, "Place order · $55.00" for methods that are paid afterwards -- reduced by that
+ * method's discount, if any. */
+const ctaLabel = (method = selectedMethod()) => `${method?.type === 'card' ? 'Pay' : 'Place order'} · ${money(session.total - discountFor(method))}`;
+
+/** Re-renders the order summary so its discount line and total track whichever payment method is now selected. */
+function refreshSummary() {
+  const el = document.querySelector('#summary');
+  if (el) el.outerHTML = summaryHtml();
+}
 
 function wirePaymentMethods() {
   cardHandle = null;
@@ -368,13 +385,16 @@ function wirePaymentMethods() {
       if (picker) picker.hidden = radio.value !== '__crypto__';
       const button = document.querySelector('#submit');
       if (button && !button.disabled) button.textContent = ctaLabel();
+      refreshSummary();
     }));
   document.querySelectorAll('input[name=crypto_network]').forEach((radio) =>
     radio.addEventListener('change', () => {
       const button = document.querySelector('#submit');
       if (button && !button.disabled) button.textContent = ctaLabel();
+      refreshSummary();
     }));
   syncCardFields();
+  refreshSummary(); // the default-checked method may itself carry a discount, before any change event fires
   const cardFields = document.querySelector('[data-card-fields]');
   // The provider's own fields may live in a cross-origin iframe, so this is a best-effort proxy for "first keystroke".
   if (cardFields) cardFields.addEventListener('focusin', () => fireStep('card_entered'), { once: true });
@@ -541,6 +561,7 @@ async function submitOrder(event) {
       location.assign(payUrl);
       return;
     }
+    if (result.total) session.total = result.total; // a payment-method discount may have changed this since the session was loaded
     showConfirmation(result.order_number, result.success_url, result.payment_instructions, '', result.payment_method_type || '', result.zelle_email || '', result.cashapp_tag || '', result.crypto_wallet || '', result.crypto_symbol || '', result.crypto_network || '');
   } catch (err) {
     error.textContent = err.message;

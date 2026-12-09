@@ -79,6 +79,7 @@ def _summary(order: Order) -> str:
     money = lambda n: _e(format_money(n, order.currency))  # noqa: E731
     shipping = f'<span style="color:{OK};font-weight:700">Free</span>' if not order.shipping else money(order.shipping)
     tax = _line("Tax", money(order.tax)) if order.tax else ""
+    discount = _line("Discount", "−" + money(order.discount), color=OK) if order.discount else ""
     rows = "".join(_item_row(order, i) for i in order.items)
     return f"""
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid {LINE};border-radius:12px;border-collapse:separate;overflow:hidden;margin-top:24px">
@@ -91,6 +92,7 @@ def _summary(order: Order) -> str:
           {_line("Subtotal", money(order.subtotal))}
           {_line("Shipping", shipping)}
           {tax}
+          {discount}
           <tr><td style="padding:12px 0 0;border-top:1px solid #d1d5db;font-size:13px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:{INK}">Total</td>
               <td style="padding:12px 0 0;border-top:1px solid #d1d5db;text-align:right;font-size:26px;font-weight:900;color:{BRAND}">
                 <span style="font-size:12px;font-weight:700;color:{MUTED};letter-spacing:.06em">{_e(order.currency)}</span> {money(order.total)}</td></tr>

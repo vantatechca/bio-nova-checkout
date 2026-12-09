@@ -158,6 +158,7 @@ def public_view(config: AppConfig, session: CheckoutSession, order: Order | None
                 store=store.store_name,
             ),
             crypto_network=m.crypto_network if m.type == "crypto" else "",
+            discount_percent=m.discount_percent,
         )
         for m in store.payment_methods
         if m.enabled and (m.type != "card" or card_ready)  # card needs its processor configured
@@ -167,17 +168,20 @@ def public_view(config: AppConfig, session: CheckoutSession, order: Order | None
         if card_ready
         else None
     )
+    # Once an order exists its totals are final (a payment-method discount may have reduced them) -- the
+    # session's own totals are only the pre-discount estimate shown before a payment method is chosen.
+    totals = order if order else session
     return PublicSessionOut(
         id=session.id,
         status=session.status,
         store_name=store.store_name,
         currency=session.currency,
         items=session.items,
-        subtotal=session.subtotal,
-        shipping=session.shipping,
+        subtotal=totals.subtotal,
+        shipping=totals.shipping,
         free_shipping_min=store.free_shipping_min,
-        tax=session.tax,
-        total=session.total,
+        tax=totals.tax,
+        total=totals.total,
         customer=session.customer,
         cancel_url=session.cancel_url,
         success_url=build_success_url(session, order) if order and session.status == SessionStatus.COMPLETE else None,
@@ -251,6 +255,11 @@ def complete_session(
     if method is None:
         raise BadRequest("Please choose a payment method")
 
+    # A payment method may discount the subtotal (shipping/tax are never discounted) -- computed here, once,
+    # so every downstream use (the actual card charge, the stored order, the instructions text) agrees.
+    discount = round(session.subtotal * method.discount_percent / 100)
+    charge_total = session.total - discount
+
     # For card payments this charges the card (via the client's API) while the session row is locked, so a
     # double-click can never charge twice. A decline raises BadRequest and no order is created.
     payment = process_payment(
@@ -262,6 +271,7 @@ def complete_session(
             address=address,
             token=data.card_token,
             return_url=f"{base_url.rstrip('/')}/checkout?session={session.id}",
+            amount=charge_total,
         ),
     )
     payment_status = payment.status
@@ -282,7 +292,8 @@ def complete_session(
         subtotal=session.subtotal,
         shipping=session.shipping,
         tax=session.tax,
-        total=session.total,
+        discount=discount,
+        total=charge_total,
         customer_name=customer.name,
         customer_email=customer.email,
         customer_phone=customer.phone,

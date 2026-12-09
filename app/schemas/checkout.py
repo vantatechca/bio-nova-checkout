@@ -138,6 +138,7 @@ class PaymentMethodPublic(BaseModel):
     type: str  # "offline" | "test" | "card"
     instructions: str
     crypto_network: str = ""  # e.g. "TRON (TRC-20)"; only set for type=="crypto"
+    discount_percent: int = 0  # % off the subtotal when paying with this method; 0 = no discount
 
 
 class CardPublic(BaseModel):
@@ -211,6 +212,8 @@ class CompleteSessionOut(BaseModel):
     payment_status: str
     payment_instructions: str
     success_url: str
+    total: int = 0  # the actual amount due, after any payment-method discount
+    discount: int = 0  # how much of the subtotal that discount took off; 0 = none applied
     redirect_url: str = ""  # redirect card flow: send the customer to the client's payment page
     payment_method_type: str = ""  # "zelle"/"cashapp" triggers the payment steps UI on the confirmation page
     zelle_email: str = ""  # Zelle payment destination; populated when payment_method_type == "zelle"

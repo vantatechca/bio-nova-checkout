@@ -32,6 +32,9 @@ class PaymentMethod(CamelModel):
     crypto_symbol: Text40 = ""  # e.g. "USDT" (crypto type only)
     crypto_network: Text100 = ""  # e.g. "TRON (TRC-20)" (crypto type only)
     crypto_wallet: Text200 = ""  # receiving wallet address (crypto type only)
+    # Percentage off the order's subtotal (goods only, never shipping/tax) when a customer pays with this
+    # method -- e.g. an incentive to steer customers towards a fee-free rail like Zelle or crypto. 0 = no discount.
+    discount_percent: int = Field(default=0, ge=0, le=100)
     enabled: bool = True
 
     @field_validator("id")

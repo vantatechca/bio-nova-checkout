@@ -130,6 +130,8 @@ def place_order(
         payment_status=order.payment_status,
         payment_instructions="" if order.payment_status == "paid" else order.payment_instructions,
         success_url=checkout.build_success_url(session, order),
+        total=order.total,
+        discount=order.discount,
         redirect_url=redirect_url,
         payment_method_type=method.type if method else "",
         zelle_email=method.zelle_email if (method and method.type == "zelle") else "",

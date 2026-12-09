@@ -29,10 +29,11 @@ def render_email(email_type: str, order: Order, store_name: str) -> tuple[str, s
     lines = "\n".join(
         f"  {i.quantity} x {i.name} - {format_money(i.unit_amount * i.quantity, order.currency)}" for i in order.items
     )
+    discount_line = f"  Discount: -{format_money(order.discount, order.currency)}\n" if order.discount else ""
     summary = (
         f"Order #{order.number}\n{lines}\n"
         f"  Shipping: {format_money(order.shipping, order.currency)}\n"
-        f"  Tax: {format_money(order.tax, order.currency)}\n  Total: {total}"
+        f"  Tax: {format_money(order.tax, order.currency)}\n{discount_line}  Total: {total}"
     )
     greeting = f"Hi {order.customer_name},\n\n"
     signoff = f"\n\nThanks,\n{store_name}"

@@ -42,6 +42,7 @@ class PaymentRequest:
     address: AddressIn
     token: str = ""  # single-use card token from the processor's fields (card payments only)
     return_url: str = ""  # where the client's payment page sends the customer back to (redirect flow)
+    amount: int = 0  # the actual amount due (after any payment-method discount) -- the authoritative charge amount
 
 
 @dataclass(frozen=True)
@@ -90,7 +91,7 @@ class CardGateway:
             "type": "create_payment" if redirect else "charge",
             "reference": session.id,
             "order_ref": session.external_ref,
-            "amount": session.total,
+            "amount": request.amount,
             "currency": session.currency,
             "description": f"Order from {store.store_name}",
             "customer": request.customer.model_dump(),
@@ -109,7 +110,16 @@ class CardGateway:
         return PaymentResult(PaymentStatus.PAID, result.reference)
 
 
-GATEWAYS: dict[str, PaymentGateway] = {"offline": OfflineGateway(), "test": TestGateway(), "card": CardGateway()}
+GATEWAYS: dict[str, PaymentGateway] = {
+    "offline": OfflineGateway(),
+    "test": TestGateway(),
+    "card": CardGateway(),
+    # Zelle / Cash App / crypto are all "send money outside this app, an admin matches and marks it paid by
+    # hand" -- the exact same behaviour as a bank transfer, just a different destination shown in instructions.
+    "zelle": OfflineGateway(),
+    "cashapp": OfflineGateway(),
+    "crypto": OfflineGateway(),
+}
 
 
 def process_payment(method: PaymentMethod, session: CheckoutSession, request: PaymentRequest) -> PaymentResult:

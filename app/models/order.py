@@ -60,6 +60,9 @@ class Order(Base):
     subtotal: Mapped[int] = mapped_column(BigInteger)
     shipping: Mapped[int] = mapped_column(BigInteger)
     tax: Mapped[int] = mapped_column(BigInteger)
+    # How much the chosen payment method's discount_percent took off the subtotal; total already reflects
+    # this (total = subtotal + shipping + tax - discount) -- kept separately so receipts/admin can show it.
+    discount: Mapped[int] = mapped_column(BigInteger, default=0)
     total: Mapped[int] = mapped_column(BigInteger)
 
     customer_name: Mapped[str] = mapped_column(String(200))

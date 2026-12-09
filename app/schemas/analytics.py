@@ -29,6 +29,7 @@ class AnalyticsOrderOut(BaseModel):
     subtotal: int
     shipping: int
     tax: int
+    discount: int
     total: int
     utm_source: str
     utm_medium: str

@@ -45,6 +45,7 @@ class OrderOut(BaseModel):
     subtotal: int
     shipping: int
     tax: int
+    discount: int
     total: int
     customer: dict
     shipping_address: dict

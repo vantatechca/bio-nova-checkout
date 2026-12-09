@@ -248,10 +248,16 @@ export async function loadSettings() {
           <input data-i="${i}" data-k="cryptoSymbol" value="${esc(m.cryptoSymbol || '')}" placeholder="Token (e.g. USDT)" style="max-width:120px">
           <input data-i="${i}" data-k="cryptoNetwork" value="${esc(m.cryptoNetwork || '')}" placeholder="Network (e.g. TRON (TRC-20))">
           <input data-i="${i}" data-k="cryptoWallet" value="${esc(m.cryptoWallet || '')}" placeholder="Wallet address" style="font-family:monospace;font-size:13px">` : ''}
+        <label class="discount-field" title="Percent off the subtotal when a customer pays with this method">
+          <input type="number" min="0" max="100" step="1" data-i="${i}" data-k="discountPercent" value="${m.discountPercent || 0}" style="max-width:70px">%&nbsp;off
+        </label>
         <button class="danger icon-only" data-remove="${i}" title="Remove" aria-label="Remove">${icon('x')}</button>
       </div>`).join('');
     $$('[data-k]', methodsBox).forEach((input) => {
-      const update = () => { paymentMethods[input.dataset.i][input.dataset.k] = input.type === 'checkbox' ? input.checked : input.value; };
+      const update = () => {
+        const raw = input.type === 'checkbox' ? input.checked : input.value;
+        paymentMethods[input.dataset.i][input.dataset.k] = input.type === 'number' ? Math.max(0, Math.min(100, Math.round(Number(raw) || 0))) : raw;
+      };
       input.addEventListener('input', update);
       input.addEventListener('change', update);
     });
@@ -262,7 +268,7 @@ export async function loadSettings() {
   };
   drawMethods();
   $('[data-role=add-method]', root).addEventListener('click', () => {
-    paymentMethods.push({ id: '', label: 'New method', type: 'offline', instructions: '', enabled: true });
+    paymentMethods.push({ id: '', label: 'New method', type: 'offline', instructions: '', discountPercent: 0, enabled: true });
     drawMethods();
   });
 
