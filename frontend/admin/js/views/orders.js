@@ -160,6 +160,16 @@ function openOrder(id) {
   const timelineButton = $('[data-role=timeline]', d);
   if (timelineButton) timelineButton.addEventListener('click', () => loadFullTimeline(d, order.session_id));
 
+  $$('[data-role=download-receipt]', d).forEach((button) =>
+    button.addEventListener('click', async () => {
+      const receipt = order.receipts.find((r) => String(r.id) === button.dataset.id);
+      try {
+        await downloadFile(`/orders/${id}/receipt/${button.dataset.id}`, receipt?.file_name || 'receipt');
+      } catch (err) {
+        flash(null, false, err.message);
+      }
+    }));
+
   $('[data-role=save]', d).addEventListener('click', async () => {
     try {
       await api(`/orders/${id}`, {
@@ -202,6 +212,18 @@ function drawerHtml(o) {
         <label class="inline"><input type="checkbox" class="switch" data-role="receipt" checked> Email the customer a payment receipt</label>
         <div class="row" style="margin-top:8px"><button class="success" data-role="mark-paid">Mark as paid</button><span class="msg" data-role="paid-msg"></span></div>
       </div></div>` : ''}
+
+      ${o.receipts.length ? `
+      <div class="block"><h3>Payment receipts</h3>
+        ${o.receipts.map((r) => `
+          <div class="line">
+            <span>${esc(r.file_name || 'No file')}${r.bank_ref ? ` <small class="muted">· ref ${esc(r.bank_ref)}</small>` : ''}</span>
+            <span class="num">
+              ${r.file_name ? `<button class="small" data-role="download-receipt" data-id="${r.id}">${icon('receipt')} Download</button>` : ''}
+              <small class="muted">${esc(formatDate(r.submitted_at))}</small>
+            </span>
+          </div>`).join('')}
+      </div>` : ''}
 
       <div class="two" style="gap:16px">
         <div class="block"><h3>Customer</h3><div class="who">${avatar(o.customer.name)}<div class="nm"><b>${esc(o.customer.name)}</b><small>${esc(o.customer.email)}</small>${o.customer.phone ? `<small>${esc(o.customer.phone)}</small>` : ''}</div></div></div>

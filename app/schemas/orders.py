@@ -27,6 +27,17 @@ class OrderEventOut(BaseModel):
     text: str
 
 
+class OrderReceiptOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    submitted_at: datetime
+    file_name: str
+    file_type: str
+    file_size: int
+    bank_ref: str
+
+
 class OrderOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -68,6 +79,7 @@ class OrderOut(BaseModel):
     metadata: dict = Field(validation_alias="meta")
     paid_at: datetime | None
     pending_since: datetime | None
+    receipts: list[OrderReceiptOut]
     history: list[OrderEventOut]
     created_at: datetime
     updated_at: datetime

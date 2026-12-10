@@ -6,6 +6,7 @@ from sqlalchemy import JSON, BigInteger, ForeignKey, Index, Integer, String, Tex
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base
+from app.models.order_receipt import OrderReceipt
 from app.models.types import UTCDateTime, utcnow
 
 
@@ -109,6 +110,10 @@ class Order(Base):
     )
     history: Mapped[list[OrderEvent]] = relationship(
         back_populates="order", cascade="all, delete-orphan", order_by="OrderEvent.id", lazy="selectin"
+    )
+    # file_data is deferred (see OrderReceipt) so listing/loading orders never pulls the receipt bytes along with it.
+    receipts: Mapped[list[OrderReceipt]] = relationship(
+        back_populates="order", cascade="all, delete-orphan", order_by="OrderReceipt.submitted_at", lazy="selectin"
     )
 
     def add_event(self, text: str, at: datetime | None = None) -> None:

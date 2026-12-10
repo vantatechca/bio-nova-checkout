@@ -32,6 +32,7 @@ from tests.support import FakeClientPaymentApi, FakeShopify, FakeSmtpServer, Web
 TABLES_TO_CLEAR = (
     "order_items",
     "order_events",
+    "order_receipts",
     "orders",
     "checkout_sessions",
     "visits",
