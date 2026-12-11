@@ -163,7 +163,7 @@ async function init() {
     return showMessage({ title: 'This checkout has expired', text: 'Please return to the store and start again.' });
   }
   if (session.status === 'complete') {
-    showConfirmation(session.order_number, session.success_url, session.payment_status === 'paid' ? '' : session.payment_instructions, session.payment_url);
+    showConfirmation(session.order_number, session.success_url, session.payment_instructions, session.payment_status, session.payment_url);
     if (session.payment_status === 'pending' && session.card?.provider === 'redirect') pollUntilPaid();
     return;
   }
@@ -180,7 +180,7 @@ function pollUntilPaid(attempts = 30) {
       const latest = response.ok ? await response.json() : null;
       if (latest?.payment_status === 'paid') {
         session = latest;
-        return showConfirmation(latest.order_number, latest.success_url, '');
+        return showConfirmation(latest.order_number, latest.success_url, '', 'paid');
       }
     } catch { /* try again */ }
     pollUntilPaid(attempts - 1);
@@ -562,7 +562,7 @@ async function submitOrder(event) {
       return;
     }
     if (result.total) session.total = result.total; // a payment-method discount may have changed this since the session was loaded
-    showConfirmation(result.order_number, result.success_url, result.payment_instructions, '', result.payment_method_type || '', result.zelle_email || '', result.cashapp_tag || '', result.crypto_wallet || '', result.crypto_symbol || '', result.crypto_network || '');
+    showConfirmation(result.order_number, result.success_url, result.payment_instructions, result.payment_status, '', result.payment_method_type || '', result.zelle_email || '', result.cashapp_tag || '', result.crypto_wallet || '', result.crypto_symbol || '', result.crypto_network || '');
   } catch (err) {
     error.textContent = err.message;
     error.scrollIntoView({ block: 'center', behavior: 'smooth' });
@@ -576,10 +576,13 @@ function chip(label, value) {
   return `<span class="chip">${label} <b>${esc(value)}</b><button type="button" data-copy="${esc(value)}">${icon('copy')} Copy</button></span>`;
 }
 
-function showConfirmation(orderNumber, successUrl, paymentInstructions, paymentUrl = '', paymentMethodType = '', zelleEmail = '', cashappTag = '', cryptoWallet = '', cryptoSymbol = '', cryptoNetwork = '') {
+function showConfirmation(orderNumber, successUrl, paymentInstructions, paymentStatus, paymentUrl = '', paymentMethodType = '', zelleEmail = '', cashappTag = '', cryptoWallet = '', cryptoSymbol = '', cryptoNetwork = '') {
   const url = safeHttpUrl(successUrl);
   const payAgain = safeHttpUrl(paymentUrl);
-  const owing = Boolean(paymentInstructions);
+  // Driven by the order's actual payment status, not by whether the method's free-text "Instructions" happens to
+  // be non-empty: zelle/cashapp/crypto methods are often left with blank instructions since their wallet/QR box
+  // already explains what to do, and that must not make a genuinely pending order look fully paid.
+  const owing = paymentStatus !== 'paid';
   const isZelle = paymentMethodType === 'zelle' && owing && !payAgain;
   const isCashApp = paymentMethodType === 'cashapp' && owing && !payAgain;
   const isCrypto = paymentMethodType === 'crypto' && owing && !payAgain;
