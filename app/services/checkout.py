@@ -159,6 +159,10 @@ def public_view(config: AppConfig, session: CheckoutSession, order: Order | None
             ),
             crypto_network=m.crypto_network if m.type == "crypto" else "",
             discount_percent=m.discount_percent,
+            zelle_email=m.zelle_email if m.type == "zelle" else "",
+            cashapp_tag=m.cashapp_tag if m.type == "cashapp" else "",
+            crypto_wallet=m.crypto_wallet if m.type == "crypto" else "",
+            crypto_symbol=m.crypto_symbol if m.type == "crypto" else "",
         )
         for m in store.payment_methods
         if m.enabled and (m.type != "card" or card_ready)  # card needs its processor configured

@@ -139,6 +139,12 @@ class PaymentMethodPublic(BaseModel):
     instructions: str
     crypto_network: str = ""  # e.g. "TRON (TRC-20)"; only set for type=="crypto"
     discount_percent: int = 0  # % off the subtotal when paying with this method; 0 = no discount
+    # Where to actually send the money -- shown as soon as the method is selected, before the order exists, so
+    # the "how to pay" step doesn't have to wait on a round trip. Not secrets: the customer needs them to pay.
+    zelle_email: str = ""  # populated when type=="zelle"
+    cashapp_tag: str = ""  # populated when type=="cashapp"
+    crypto_wallet: str = ""  # populated when type=="crypto"
+    crypto_symbol: str = ""  # populated when type=="crypto"
 
 
 class CardPublic(BaseModel):
