@@ -16,8 +16,8 @@ export const money = (minorUnits, currency) => {
   }
 };
 
-export const formatDate = (iso) => (iso ? new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : '—');
-export const formatDay = (iso) => (iso ? new Date(iso).toLocaleDateString(undefined, { dateStyle: 'medium' }) : '—');
+export const formatDate = (iso) => (iso ? new Date(iso).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' }) : '—');
+export const formatDay = (iso) => (iso ? new Date(iso).toLocaleDateString('en-US', { dateStyle: 'medium' }) : '—');
 
 export const badge = (value) => `<span class="badge b-${esc(value)}">${esc(value)}</span>`;
 
