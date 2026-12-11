@@ -120,6 +120,9 @@ tbody tr:last-child td { border-bottom: 0; }
 tbody tr.clickable { cursor: pointer; transition: background 0.12s; }
 tbody tr.clickable:hover { background: var(--brand-soft); }
 tbody tr.clickable:hover .go { transform: translateX(3px); color: var(--brand); }
+.checkbox-col { width: 1%; white-space: nowrap; }
+.checkbox-col input[type=checkbox] { width: 18px; height: 18px; margin: 0; accent-color: var(--brand); }
+#orders-body.loading { opacity: 0.5; pointer-events: none; transition: opacity 0.15s; }
 .order-no { font-weight: 750; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
 .order-no small { display: block; font-weight: 500; font-size: 12.5px; color: var(--text-3); letter-spacing: 0; }
 .who { display: flex; align-items: center; gap: 12px; }

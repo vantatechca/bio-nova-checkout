@@ -188,3 +188,12 @@ button.danger:hover { background: var(--danger-soft); border-color: var(--danger
 button.small { min-height: 30px; padding: 4px 12px; font-size: 13px; border-radius: var(--r-sm); }
 button.full { width: 100%; }
 button.icon-only { padding: 0; width: 40px; }
+
+/* ---------- Loading ---------- */
+@keyframes spin { to { transform: rotate(360deg); } }
+.spin { animation: spin 0.8s linear infinite; }
+.btn-spinner {
+  width: 14px; height: 14px; border-radius: 50%; flex: none;
+  border: 2px solid currentColor; border-top-color: transparent; opacity: 0.6;
+  animation: spin 0.7s linear infinite;
+}
