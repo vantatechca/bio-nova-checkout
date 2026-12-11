@@ -76,6 +76,7 @@ export async function loadSettings() {
         <label>Shop domain <span class="muted">(your-shop.myshopify.com)</span><input data-field="shopifyDomain" placeholder="your-shop.myshopify.com" value="${esc(cfg.shopifyDomain)}"></label>
         <label>Storefront API access token <span class="muted">(read-only product data)</span><input data-field="shopifyStorefrontToken" autocomplete="off" placeholder="shpat_… / token from your custom app" value="${esc(cfg.shopifyStorefrontToken)}"></label>
       </div>
+      <label>Deep2K site ID <span class="muted">(optional — the site ID Deep2K assigned this store's domain; included in this store's paid-order postbacks)</span><input data-field="deep2kSiteId" placeholder="e.g. your-shop-site-id" value="${esc(cfg.deep2kSiteId)}"></label>
       <div class="row"><button class="primary" data-role="test-shopify">Save &amp; test connection</button><span class="msg" data-role="shopify-msg"></span></div>
       <ol class="steps">
         <li><b>Get a token.</b> Shopify admin → <i>Settings → Apps and sales channels → Develop apps → Create an app</i>. Under <i>Configuration → Storefront API</i> tick <code>unauthenticated_read_product_listings</code>, install the app, and copy the <b>Storefront API access token</b>.</li>
@@ -299,6 +300,7 @@ export async function loadSettings() {
         navLinks: navLinks.filter((l) => l.label.trim() || l.url.trim()),
         shopifyDomain: field('shopifyDomain').value,
         shopifyStorefrontToken: field('shopifyStorefrontToken').value,
+        deep2kSiteId: field('deep2kSiteId').value,
         cardProvider: field('cardProvider').value,
         cardPublicKey: field('cardPublicKey').value,
         cardFormUrl: field('cardFormUrl').value,
