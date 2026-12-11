@@ -769,7 +769,7 @@ function showConfirmation(orderNumber, successUrl, paymentInstructions, paymentU
       }
       errEl.hidden = true;
       submitBtn.disabled = true;
-      submitBtn.textContent = 'Submitting…';
+      submitBtn.innerHTML = '<span class="spinner"></span> Submitting…';
 
       try {
         const fd = new FormData();
@@ -817,7 +817,7 @@ function showConfirmation(orderNumber, successUrl, paymentInstructions, paymentU
       }
       errEl.hidden = true;
       submitBtn.disabled = true;
-      submitBtn.textContent = 'Submitting…';
+      submitBtn.innerHTML = '<span class="spinner"></span> Submitting…';
 
       try {
         const fd = new FormData();
@@ -865,7 +865,7 @@ function showConfirmation(orderNumber, successUrl, paymentInstructions, paymentU
       }
       errEl.hidden = true;
       submitBtn.disabled = true;
-      submitBtn.textContent = 'Submitting…';
+      submitBtn.innerHTML = '<span class="spinner"></span> Submitting…';
 
       try {
         const fd = new FormData();
