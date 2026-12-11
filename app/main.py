@@ -3,14 +3,18 @@
 from __future__ import annotations
 
 import logging
+import os
+import re
 import secrets
+import time
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.exception_handlers import http_exception_handler
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy.exc import OperationalError
 from starlette.exceptions import HTTPException as StarletteHTTPException
@@ -141,17 +145,30 @@ def register_middleware(app: FastAPI) -> None:
 
 
 # ---------------------------------------------------------------- pages
+# Render sets this to the deployed commit automatically, so every deploy gets a fresh value; falling back to the
+# process's own start time still busts the cache on every restart, which is the best a plain dev run can do.
+# Static files have no explicit Cache-Control, so without this a browser (or an intermediate cache) that decides
+# to hang on to an old checkout.js/checkout.css would otherwise go on doing so indefinitely after a deploy.
+ASSET_VERSION = os.environ.get("RENDER_GIT_COMMIT", "")[:12] or str(int(time.time()))
+_STATIC_ASSET_RE = re.compile(r'((?:src|href)=")(/static/[^"]+)(")')
+
+
 def register_pages(app: FastAPI) -> None:
+    def versioned_page(path: Path) -> HTMLResponse:
+        html = path.read_text(encoding="utf-8")
+        html = _STATIC_ASSET_RE.sub(rf"\1\2?v={ASSET_VERSION}\3", html)
+        return HTMLResponse(html)
+
     @app.get("/", include_in_schema=False)
     def index() -> RedirectResponse:
         return RedirectResponse("/admin")
 
     @app.get("/admin", include_in_schema=False)
-    def admin_page() -> FileResponse:
-        return FileResponse(FRONTEND_DIR / "admin" / "index.html")
+    def admin_page() -> HTMLResponse:
+        return versioned_page(FRONTEND_DIR / "admin" / "index.html")
 
     @app.get("/checkout", include_in_schema=False)
-    def checkout_page() -> FileResponse:
-        return FileResponse(FRONTEND_DIR / "checkout" / "index.html")
+    def checkout_page() -> HTMLResponse:
+        return versioned_page(FRONTEND_DIR / "checkout" / "index.html")
 
     app.mount("/static", StaticFiles(directory=FRONTEND_DIR), name="static")
