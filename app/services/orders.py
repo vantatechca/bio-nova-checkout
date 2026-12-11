@@ -27,7 +27,7 @@ from app.models.types import utcnow
 from app.repositories import OrderRepository, PaymentAttemptRepository
 from app.schemas.analytics import AnalyticsOrderListOut, AnalyticsOrderListRow
 from app.schemas.orders import OrderUpdateIn
-from app.services import notifications, reports
+from app.services import activity, notifications, reports
 from app.services.config import AppConfig, config_service
 from app.services.notifications import OrderChange
 
@@ -45,13 +45,19 @@ def get_order(db: Session, key: str, store_id: int | None = None) -> Order:
     return order
 
 
-def delete_order(db: Session, key: str, store_id: int | None, password: str) -> None:
+def delete_order(db: Session, key: str, store_id: int | None, password: str, ip: str = "") -> None:
     """Permanently removes an order and every record tied to it (items/events/receipts cascade via the FK;
-    outbox/analytics rows, which only keep a loose order_number/session_id, are cleaned up explicitly)."""
+    outbox/analytics rows, which only keep a loose order_number/session_id, are cleaned up explicitly).
+
+    Logged to the activity log (not the order's own event history, which is deleted along with it) so a
+    permanent delete -- the most sensitive action an admin can take -- still leaves a permanent trace."""
     configured = get_settings().order_delete_password
     if not configured or password != configured:
         raise BadRequest("Incorrect password")
     order = get_order(db, key, store_id)
+    activity.log(
+        db, order.store_id, "order.deleted", target=f"#{order.number}", detail=mask_email(order.customer_email), ip=ip
+    )
     db.execute(delete(EmailLog).where(EmailLog.order_number == order.number))
     db.execute(delete(WebhookDelivery).where(WebhookDelivery.order_number == order.number))
     db.execute(delete(Deep2kEvent).where(Deep2kEvent.session_id == order.session_id))
@@ -166,15 +172,20 @@ def apply_update(order: Order, data: OrderUpdateIn) -> OrderChange:
         for text in changes:
             order.add_event(text, now)
         change.changed = True
+        change.notes = changes
     return change
 
 
-def update_order(db: Session, config: AppConfig, key: str, data: OrderUpdateIn, store_id: int | None = None) -> Order:
+def update_order(
+    db: Session, config: AppConfig, key: str, data: OrderUpdateIn, store_id: int | None = None, ip: str = ""
+) -> Order:
     """Row-locks the order, applies the update and queues notifications, all in one transaction."""
     order = OrderRepository(db, store_id).get_for_update(key)
     if order is None:
         raise NotFound("Order not found")
     change = apply_update(order, data)
+    if change.changed:
+        activity.log(db, order.store_id, "order.updated", target=f"#{order.number}", detail="; ".join(change.notes), ip=ip)
     if change.became_failed:
         attempts = PaymentAttemptRepository(db)
         attempts.add(

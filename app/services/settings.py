@@ -13,11 +13,11 @@ from app.schemas.settings import (
     StoreSettingsUpdate,
     new_secret,
 )
-from app.services import stores
+from app.services import activity, stores
 from app.services.config import AppConfig, StoreRecord, config_service
 
 
-def update_store(db: Session, record: StoreRecord, update: StoreSettingsUpdate) -> StoreSettings:
+def update_store(db: Session, record: StoreRecord, update: StoreSettingsUpdate, ip: str = "") -> StoreSettings:
     changes = update.model_dump(exclude_unset=True)
     store = record.settings.model_copy(
         update={k: v for k, v in changes.items() if k != "payment_methods" and v is not None}
@@ -32,24 +32,28 @@ def update_store(db: Session, record: StoreRecord, update: StoreSettingsUpdate) 
         store = store.model_copy(update={"payment_methods": methods})
     store = StoreSettings.model_validate(store.model_dump())  # re-run validators on the merged result
     stores.save_settings(db, record.id, store)
+    activity.log(db, record.id, "settings.updated", ip=ip)
     return store
 
 
-def rotate_api_key(db: Session, record: StoreRecord) -> str:
+def rotate_api_key(db: Session, record: StoreRecord, ip: str = "") -> str:
     store = record.settings.model_copy(update={"api_key": new_secret("sk")})
     stores.save_settings(db, record.id, store)
+    activity.log(db, record.id, "secret.rotated", target="api_key", ip=ip)
     return store.api_key
 
 
-def rotate_webhook_secret(db: Session, record: StoreRecord) -> str:
+def rotate_webhook_secret(db: Session, record: StoreRecord, ip: str = "") -> str:
     store = record.settings.model_copy(update={"webhook_secret": new_secret("whsec")})
     stores.save_settings(db, record.id, store)
+    activity.log(db, record.id, "secret.rotated", target="webhook_secret", ip=ip)
     return store.webhook_secret
 
 
-def rotate_analytics_key(db: Session, record: StoreRecord) -> str:
+def rotate_analytics_key(db: Session, record: StoreRecord, ip: str = "") -> str:
     store = record.settings.model_copy(update={"analytics_key": new_secret("ak")})
     stores.save_settings(db, record.id, store)
+    activity.log(db, record.id, "secret.rotated", target="analytics_key", ip=ip)
     return store.analytics_key
 
 

@@ -4,7 +4,7 @@ import csv
 import io
 from typing import Literal
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Query, Request
 from fastapi.responses import Response
 
 from app.api.deps import Config, DbSession, StoreScope
@@ -12,6 +12,7 @@ from app.errors import NotFound
 from app.models.order_receipt import OrderReceipt
 from app.repositories import OrderRepository
 from app.schemas.orders import OrderDeleteIn, OrderListOut, OrderOut, OrderUpdateIn
+from app.security import client_ip
 from app.services import orders
 
 router = APIRouter(prefix="/api/admin/orders", tags=["admin: orders"])
@@ -85,15 +86,15 @@ def get_order(key: str, db: DbSession, store: StoreScope):
 
 
 @router.patch("/{key}", response_model=OrderOut)
-def update_order(key: str, data: OrderUpdateIn, db: DbSession, config: Config, store: StoreScope):
-    return orders.update_order(db, config, key, data, store)
+def update_order(key: str, data: OrderUpdateIn, request: Request, db: DbSession, config: Config, store: StoreScope):
+    return orders.update_order(db, config, key, data, store, ip=client_ip(request))
 
 
 @router.delete("/{key}", status_code=204)
-def delete_order(key: str, data: OrderDeleteIn, db: DbSession, store: StoreScope) -> Response:
+def delete_order(key: str, data: OrderDeleteIn, request: Request, db: DbSession, store: StoreScope) -> Response:
     """Permanently deletes an order and every record tied to it. Gated by a typed confirmation password,
     on top of the admin auth already required to reach this endpoint -- meant for clearing out test orders."""
-    orders.delete_order(db, key, store, data.password)
+    orders.delete_order(db, key, store, data.password, ip=client_ip(request))
     return Response(status_code=204)
 
 

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from sqlalchemy.orm import Session
 
@@ -22,6 +22,7 @@ class OrderChange:
     became_shipped: bool = False
     became_cancelled: bool = False
     became_failed: bool = False
+    notes: list[str] = field(default_factory=list)  # human-readable change lines, for the activity log
 
 
 def _store_site_id(config: AppConfig, store_id: int) -> str:

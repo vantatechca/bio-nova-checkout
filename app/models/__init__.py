@@ -1,5 +1,6 @@
 """ORM models. Importing this package registers every table on ``Base.metadata``."""
 
+from app.models.activity_log import ActivityLog
 from app.models.app_setting import AppSetting
 from app.models.base import Base
 from app.models.checkout_event import STEPS, CheckoutEvent
@@ -14,6 +15,7 @@ from app.models.visit import Visit
 
 __all__ = [
     "STEPS",
+    "ActivityLog",
     "AppSetting",
     "Base",
     "CheckoutEvent",

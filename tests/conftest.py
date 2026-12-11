@@ -41,6 +41,7 @@ TABLES_TO_CLEAR = (
     "email_log",
     "webhook_deliveries",
     "deep2k_events",
+    "activity_log",
     "panel_items",
     "panel_versions",
     "panel_log",

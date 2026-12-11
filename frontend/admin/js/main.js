@@ -3,6 +3,7 @@ import { api, isSignedIn, login, logout, setUnauthorizedHandler } from './api.js
 import { state } from './state.js';
 import { $, $$, applyBrand, hydrateIcons } from './util.js';
 import { loadAbandoned } from './views/abandoned.js';
+import { loadActivity } from './views/activity.js';
 import { loadAttempts } from './views/attempts.js';
 import { loadAttribution } from './views/attribution.js';
 import { loadEmail } from './views/email.js';
@@ -14,7 +15,7 @@ import { bindStoreHooks, loadStores } from './views/stores.js';
 import { loadVisits } from './views/visits.js';
 
 const VIEWS = [
-  'orders', 'revenue', 'email', 'visits', 'attribution', 'attempts', 'abandoned', 'ads', 'sites', 'stores', 'settings',
+  'orders', 'revenue', 'email', 'visits', 'attribution', 'attempts', 'abandoned', 'ads', 'sites', 'stores', 'settings', 'activity',
 ];
 const LOADERS = {
   revenue: loadRevenue,
@@ -27,6 +28,7 @@ const LOADERS = {
   sites: () => loadPanel('sites'),
   stores: loadStores,
   settings: loadSettings,
+  activity: loadActivity,
 };
 const TITLES = {
   pending: ['Pending orders', 'Awaiting payment. Orders stay here until their payment is confirmed.'],
@@ -42,6 +44,7 @@ const TITLES = {
   email: ['Email', 'Customer notifications and the delivery log.'],
   stores: ['Stores', 'Every storefront connected to this checkout.'],
   settings: ['Settings & API', 'Connect your store and configure checkout.'],
+  activity: ['Activity log', 'A permanent record of order deletions, settings changes and secret rotations.'],
 };
 
 // ---------------------------------------------------------------- theme

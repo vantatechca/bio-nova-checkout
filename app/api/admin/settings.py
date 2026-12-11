@@ -7,6 +7,7 @@ from app.models.types import utcnow
 from app.repositories import OutboxRepository
 from app.schemas.checkout import CreateSessionIn, LineItemIn, SessionOut
 from app.schemas.settings import StoreSettingsOut, StoreSettingsUpdate
+from app.security import client_ip
 from app.services import checkout
 from app.services import settings as settings_service
 
@@ -38,24 +39,24 @@ def get_settings_view(request: Request, db: DbSession, store: AdminStore):
 
 
 @router.put("/settings")
-def update_settings(data: StoreSettingsUpdate, db: DbSession, store: AdminStore) -> dict[str, bool]:
-    settings_service.update_store(db, store, data)
+def update_settings(data: StoreSettingsUpdate, request: Request, db: DbSession, store: AdminStore) -> dict[str, bool]:
+    settings_service.update_store(db, store, data, ip=client_ip(request))
     return {"ok": True}
 
 
 @router.post("/settings/rotate-key")
-def rotate_key(db: DbSession, store: AdminStore) -> dict[str, str]:
-    return {"apiKey": settings_service.rotate_api_key(db, store)}
+def rotate_key(request: Request, db: DbSession, store: AdminStore) -> dict[str, str]:
+    return {"apiKey": settings_service.rotate_api_key(db, store, ip=client_ip(request))}
 
 
 @router.post("/settings/rotate-webhook-secret")
-def rotate_webhook_secret(db: DbSession, store: AdminStore) -> dict[str, str]:
-    return {"webhookSecret": settings_service.rotate_webhook_secret(db, store)}
+def rotate_webhook_secret(request: Request, db: DbSession, store: AdminStore) -> dict[str, str]:
+    return {"webhookSecret": settings_service.rotate_webhook_secret(db, store, ip=client_ip(request))}
 
 
 @router.post("/settings/rotate-analytics-key")
-def rotate_analytics_key(db: DbSession, store: AdminStore) -> dict[str, str]:
-    return {"analyticsKey": settings_service.rotate_analytics_key(db, store)}
+def rotate_analytics_key(request: Request, db: DbSession, store: AdminStore) -> dict[str, str]:
+    return {"analyticsKey": settings_service.rotate_analytics_key(db, store, ip=client_ip(request))}
 
 
 @router.post("/test-session", response_model=SessionOut, status_code=201)

@@ -1,5 +1,6 @@
 """Data access. All SQL lives here; services never build queries themselves."""
 
+from app.repositories.activity_log import ActivityLogRepository
 from app.repositories.attribution import AttributionRepository
 from app.repositories.checkout_events import CheckoutEventRepository
 from app.repositories.orders import OrderRepository
@@ -12,6 +13,7 @@ from app.repositories.stores import StoreRepository
 from app.repositories.visits import VisitRepository
 
 __all__ = [
+    "ActivityLogRepository",
     "AttributionRepository",
     "CheckoutEventRepository",
     "OrderRepository",
