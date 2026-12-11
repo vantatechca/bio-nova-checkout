@@ -251,7 +251,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--brand); box-shad
    and a negative top margin so it reads as that tile expanding, not a separate card stacked below it. ".zelle-pay"
    sets its own "display", which (author rules beat the UA stylesheet) defeats a plain [hidden] attribute, so the
    hiding rule has to be repeated here explicitly. */
-.pay-steps-inline { margin: -6px 0 4px; border: 1.5px solid var(--brand); border-top: none; border-radius: 0 0 var(--r-md) var(--r-md); background: var(--brand-soft); padding: 16px 18px; }
+.pay-steps-inline { margin: -10px 0 4px; border: 1.5px solid var(--brand); border-top: none; border-radius: 0 0 var(--r-md) var(--r-md); background: var(--brand-soft); padding: 16px 18px; }
 .pay-steps-inline[hidden] { display: none; }
 .zelle-pay-title { font-size: 11px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.12em; color: var(--text-3); padding-bottom: 12px; border-bottom: 1px solid var(--line); margin-bottom: 18px; }
 .zelle-num-box { border: 2px dashed var(--brand); border-radius: var(--r-md); padding: 14px 18px; margin-bottom: 20px; }
