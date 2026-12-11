@@ -40,6 +40,10 @@ class Settings(BaseSettings):
     # --- Admin
     admin_password: str | None = None  # generated (and printed) at startup when unset
     admin_token_ttl_hours: int = 12
+    # Typed into the admin UI to confirm a permanent order delete -- not meant as a strong secret (the request
+    # is already behind admin auth), just friction against a misclick on an irreversible action. Blank disables
+    # the delete endpoint entirely; set via an env var, never checked into source.
+    order_delete_password: str = ""
 
     # --- Checkout
     session_ttl_hours: int = 24

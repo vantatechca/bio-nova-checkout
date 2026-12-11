@@ -5,11 +5,24 @@ from __future__ import annotations
 import logging
 from datetime import timedelta
 
+from sqlalchemy import delete
 from sqlalchemy.orm import Session
 
+from app.config import get_settings
 from app.database import session_scope
-from app.errors import NotFound
-from app.models import Order, OrderStatus, PaymentAttempt, PaymentStatus
+from app.errors import BadRequest, NotFound
+from app.models import (
+    CheckoutEvent,
+    CheckoutSession,
+    Deep2kEvent,
+    EmailLog,
+    Order,
+    OrderStatus,
+    PaymentAttempt,
+    PaymentStatus,
+    Visit,
+    WebhookDelivery,
+)
 from app.models.types import utcnow
 from app.repositories import OrderRepository, PaymentAttemptRepository
 from app.schemas.analytics import AnalyticsOrderListOut, AnalyticsOrderListRow
@@ -30,6 +43,23 @@ def get_order(db: Session, key: str, store_id: int | None = None) -> Order:
     if order is None:
         raise NotFound("Order not found")
     return order
+
+
+def delete_order(db: Session, key: str, store_id: int | None, password: str) -> None:
+    """Permanently removes an order and every record tied to it (items/events/receipts cascade via the FK;
+    outbox/analytics rows, which only keep a loose order_number/session_id, are cleaned up explicitly)."""
+    configured = get_settings().order_delete_password
+    if not configured or password != configured:
+        raise BadRequest("Incorrect password")
+    order = get_order(db, key, store_id)
+    db.execute(delete(EmailLog).where(EmailLog.order_number == order.number))
+    db.execute(delete(WebhookDelivery).where(WebhookDelivery.order_number == order.number))
+    db.execute(delete(Deep2kEvent).where(Deep2kEvent.session_id == order.session_id))
+    db.execute(delete(PaymentAttempt).where(PaymentAttempt.session_id == order.session_id))
+    db.execute(delete(CheckoutEvent).where(CheckoutEvent.session_id == order.session_id))
+    db.execute(delete(Visit).where(Visit.session_id == order.session_id))
+    db.execute(delete(CheckoutSession).where(CheckoutSession.id == order.session_id))
+    db.delete(order)
 
 
 def mask_email(email: str) -> str:

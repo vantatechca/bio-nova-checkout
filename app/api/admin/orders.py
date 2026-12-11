@@ -11,7 +11,7 @@ from app.api.deps import Config, DbSession, StoreScope
 from app.errors import NotFound
 from app.models.order_receipt import OrderReceipt
 from app.repositories import OrderRepository
-from app.schemas.orders import OrderListOut, OrderOut, OrderUpdateIn
+from app.schemas.orders import OrderDeleteIn, OrderListOut, OrderOut, OrderUpdateIn
 from app.services import orders
 
 router = APIRouter(prefix="/api/admin/orders", tags=["admin: orders"])
@@ -87,6 +87,14 @@ def get_order(key: str, db: DbSession, store: StoreScope):
 @router.patch("/{key}", response_model=OrderOut)
 def update_order(key: str, data: OrderUpdateIn, db: DbSession, config: Config, store: StoreScope):
     return orders.update_order(db, config, key, data, store)
+
+
+@router.delete("/{key}", status_code=204)
+def delete_order(key: str, data: OrderDeleteIn, db: DbSession, store: StoreScope) -> Response:
+    """Permanently deletes an order and every record tied to it. Gated by a typed confirmation password,
+    on top of the admin auth already required to reach this endpoint -- meant for clearing out test orders."""
+    orders.delete_order(db, key, store, data.password)
+    return Response(status_code=204)
 
 
 @router.get("/{key}/receipt/{receipt_id}")

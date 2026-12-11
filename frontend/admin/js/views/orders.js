@@ -110,6 +110,23 @@ function markPaid(id, reference, notify) {
   return api(`/orders/${id}`, { method: 'PATCH', body: { payment_status: 'paid', payment_reference: reference, notify } });
 }
 
+async function deleteOrder(id) {
+  const order = orders.find((o) => o.id === id);
+  const typed = prompt(
+    `This permanently deletes order #${order.number} and everything tied to it (items, history, receipts, emails). This can't be undone.\n\nType the delete confirmation password to confirm:`,
+    '',
+  );
+  if (typed === null) return;
+  try {
+    await api(`/orders/${id}`, { method: 'DELETE', body: { password: typed } });
+    flash(null, true, `Order #${order.number} deleted`);
+    closeDrawer();
+    await loadOrders();
+  } catch (err) {
+    flash(null, false, err.message);
+  }
+}
+
 async function quickMarkPaid(id) {
   const order = orders.find((o) => o.id === id);
   const reference = prompt(
@@ -169,6 +186,9 @@ function openOrder(id) {
         flash(null, false, err.message);
       }
     }));
+
+  const deleteButton = $('[data-role=delete-order]', d);
+  if (deleteButton) deleteButton.addEventListener('click', () => deleteOrder(id));
 
   $('[data-role=save]', d).addEventListener('click', async () => {
     try {
@@ -272,6 +292,12 @@ function drawerHtml(o) {
       <div class="block">
         <div class="row between"><h3>History</h3><button class="small" data-role="timeline">${icon('clock')} Full timeline</button></div>
         <ol class="timeline" data-role="history">${o.history.slice().reverse().map((h) => `<li><b>${esc(h.text)}</b><small>${esc(formatDate(h.at))}</small></li>`).join('')}</ol>
+      </div>
+
+      <div class="block">
+        <h3>Danger zone</h3>
+        <p class="muted" style="font-size:13px">Permanently delete this order and all of its data (items, history, receipts, emails). For clearing out test orders.</p>
+        <button class="small danger" data-role="delete-order">Delete order</button>
       </div>
     </div>`;
 }

@@ -90,6 +90,10 @@ class OrderListOut(BaseModel):
     has_more: bool = False
 
 
+class OrderDeleteIn(BaseModel):
+    password: str = Field(max_length=200)
+
+
 class OrderUpdateIn(BaseModel):
     """Partial update. Fields that are omitted are left untouched."""
 
