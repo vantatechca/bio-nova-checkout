@@ -393,7 +393,7 @@ function paymentMethodsHtml() {
       <span class="pay-check">${icon('check')}</span>
     </label>${method.type === 'card' ? '<div class="card-fields" data-card-fields hidden></div>' : ''}${
       method.type === 'zelle' || method.type === 'cashapp'
-        ? `<div class="pay-box zelle-pay" data-role="${method.type}-steps" hidden>${zelleCashappStepsInner(method.type, method.type === 'zelle' ? method.zelle_email : method.cashapp_tag, '')}</div>`
+        ? `<div class="pay-box zelle-pay pay-steps-inline" data-role="${method.type}-steps" hidden>${zelleCashappStepsInner(method.type, method.type === 'zelle' ? method.zelle_email : method.cashapp_tag, '')}</div>`
         : ''
     }`).join('');
 
