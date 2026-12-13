@@ -385,17 +385,23 @@ function paymentMethodsHtml() {
 
   const discountBadge = (method) => method.discount_percent ? `<span class="bf-badge">${method.discount_percent}% off</span>` : '';
 
-  const otherItems = others.map((method, i) => `
-    <label class="pay-card">
-      <input type="radio" name="payment" value="${esc(method.id)}" ${i === 0 ? 'checked' : ''}>
-      <span class="pay-icon">${icon(PAYMENT_ICONS[method.id] ?? TYPE_ICONS[method.type] ?? 'transfer')}</span>
-      <span class="pay-body"><span class="pay-title">${esc(method.label)}${discountBadge(method)}</span>${method.instructions ? `<span class="pay-sub"><small>${esc(method.instructions)}</small></span>` : ''}</span>
-      <span class="pay-check">${icon('check')}</span>
-    </label>${method.type === 'card' ? '<div class="card-fields" data-card-fields hidden></div>' : ''}${
-      method.type === 'zelle' || method.type === 'cashapp'
-        ? `<div class="pay-box zelle-pay pay-steps-inline" data-role="${method.type}-steps" hidden>${zelleCashappStepsInner(method.type, method.type === 'zelle' ? method.zelle_email : method.cashapp_tag, '')}</div>`
-        : ''
-    }`).join('');
+  const otherItems = others.map((method, i) => {
+    const label = `
+      <label class="pay-card">
+        <input type="radio" name="payment" value="${esc(method.id)}" ${i === 0 ? 'checked' : ''}>
+        <span class="pay-icon">${icon(PAYMENT_ICONS[method.id] ?? TYPE_ICONS[method.type] ?? 'transfer')}</span>
+        <span class="pay-body"><span class="pay-title">${esc(method.label)}${discountBadge(method)}</span>${method.instructions ? `<span class="pay-sub"><small>${esc(method.instructions)}</small></span>` : ''}</span>
+        <span class="pay-check">${icon('check')}</span>
+      </label>`;
+    if (method.type === 'card') return `${label}<div class="card-fields" data-card-fields hidden></div>`;
+    if (method.type === 'zelle' || method.type === 'cashapp') {
+      // Wrapped together so the tile and its steps are one grid item: the grid's own gap then only ever
+      // appears *between* method tiles, never between a tile and its own steps, with no margin arithmetic.
+      const destination = method.type === 'zelle' ? method.zelle_email : method.cashapp_tag;
+      return `<div class="pay-slot">${label}<div class="pay-box zelle-pay pay-steps-inline" data-role="${method.type}-steps" hidden>${zelleCashappStepsInner(method.type, destination, '')}</div></div>`;
+    }
+    return label;
+  }).join('');
 
   let cryptoItem = '';
   if (cryptos.length === 1) {
