@@ -155,9 +155,11 @@ _STATIC_ASSET_RE = re.compile(r'((?:src|href)=")(/static/[^"]+)(")')
 
 def register_pages(app: FastAPI) -> None:
     def versioned_page(path: Path) -> HTMLResponse:
+        # The versioned asset URLs below are useless if a cache serves this HTML itself from before the last
+        # deploy -- it would still be pointing at the old ?v=, with no new request ever made to notice the change.
         html = path.read_text(encoding="utf-8")
         html = _STATIC_ASSET_RE.sub(rf"\1\2?v={ASSET_VERSION}\3", html)
-        return HTMLResponse(html)
+        return HTMLResponse(html, headers={"Cache-Control": "no-store"})
 
     @app.get("/", include_in_schema=False)
     def index() -> RedirectResponse:
